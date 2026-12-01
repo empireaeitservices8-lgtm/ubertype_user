@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
+import 'package:zipo_user/features/booking_flow/view/confirm_pickup_screen.dart';
 import 'package:zipo_user/features/home_Screen/view_model/home_view_model.dart';
-import 'package:zipo_user/features/scheduleRide_Screen/view/schedule_ride_screen.dart';
-import 'package:zipo_user/features/searchDestination_Screen/view/search_destination_screen.dart';
+import 'package:zipo_user/features/notifications_Screen/view/notifications_screen.dart';
+import 'package:zipo_user/features/profile/view/saved_places_screen.dart';
+import 'package:zipo_user/features/booking_flow/view/schedule_ride_screen.dart';
+import 'package:zipo_user/features/booking_flow/view/search_destination_screen.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -87,7 +90,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 _floatingMapButton(
-                  onTap: vm.markNotificationsRead,
+                  onTap: () {
+                    vm.markNotificationsRead();
+                    Navigator.pushNamed(context, NotificationsScreen.routeName);
+                  },
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
@@ -303,7 +309,11 @@ class _HomeScreenState extends State<HomeScreen> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(20.r),
                 onTap: () {
-                  // TODO: Handle quick place selection
+                  if (place.label == 'Saved') {
+                    Navigator.pushNamed(context, SavedPlacesScreen.routeName);
+                  } else {
+                    Navigator.pushNamed(context, ConfirmPickupScreen.routeName);
+                  }
                 },
                 child: Padding(
                   padding: EdgeInsets.symmetric(

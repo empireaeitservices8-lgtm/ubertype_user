@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
+import 'package:zipo_user/features/profile/view/account_screen.dart';
+import 'package:zipo_user/features/activity_Screen/view/activity_screen.dart';
 import 'package:zipo_user/features/home_Screen/view/home_screen.dart';
 import 'package:zipo_user/features/main_Screen/view_model/main_view_model.dart';
+import 'package:zipo_user/features/wallet_Screen/view/wallet_screen.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class MainScreen extends StatefulWidget {
@@ -25,21 +28,9 @@ class _MainScreenState extends State<MainScreen> {
     _viewModel = MainViewModel();
     _pages = const [
       HomeScreen(),
-      _TabPlaceholder(
-        icon: Icons.receipt_long_outlined,
-        title: 'Activity',
-        subtitle: 'Your recent and upcoming rides will appear here.',
-      ),
-      _TabPlaceholder(
-        icon: Icons.account_balance_wallet_outlined,
-        title: 'Wallet',
-        subtitle: 'Manage payment methods, promo codes, and Zipo Cash.',
-      ),
-      _TabPlaceholder(
-        icon: Icons.person_outline_rounded,
-        title: 'Account',
-        subtitle: 'Manage your profile, saved places, and settings.',
-      ),
+      ActivityScreen(),
+      WalletScreen(),
+      AccountScreen(),
     ];
   }
 
