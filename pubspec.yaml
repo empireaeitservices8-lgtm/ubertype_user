@@ -1,5 +1,5 @@
-name: PROJECT_NAME_PLACEHOLDER
-description: APP_NAME_PLACEHOLDER
+name: zipo_user
+description: zipo_user
 
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.

@@ -1,5 +1,5 @@
-import 'package:PROJECT_NAME_PLACEHOLDER/utils/colors.dart';
-import 'package:PROJECT_NAME_PLACEHOLDER/utils/styles.dart';
+import 'package:zipo_user/utils/colors.dart';
+import 'package:zipo_user/utils/styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -36,6 +36,9 @@ class CustomTextField extends StatelessWidget {
   final EdgeInsetsGeometry? prefixPadding;
   final Color? borderColor;
   final Color? enabledBorderColor;
+  final Color? fillColor;
+  final Color? cursorColor;
+  final double labelSpacing;
   final void Function(String)? onChanged;
 
   const CustomTextField(
@@ -70,118 +73,151 @@ class CustomTextField extends StatelessWidget {
       this.onClick,
       this.borderColor,
       this.enabledBorderColor,
+      this.fillColor,
+      this.cursorColor,
+      this.labelSpacing = 8,
       this.prefixPadding,
       this.onChanged,
       this.autoFocus = false});
 
   @override
   Widget build(BuildContext context) {
+    final radius = enableRoundedBorder ? borderRadius : 8.0;
+    final focusedColor = borderColor ?? AppColors().colorBlack;
+    final normalColor = enabledBorderColor ?? AppColors().colorBCBCBC;
+
     return Padding(
-      padding: padding ?? EdgeInsets.only(top: 16),
-      child: FormField<String>(builder: (FormFieldState<String> state) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (label != null)
-              RichText(
-                text: TextSpan(
-                    text: label,
-                    style: labelStyle ?? tsS12W400.copyWith(color: AppColors().colorBlack),
-                    children: [
-                      if (isMandatory)
-                        TextSpan(
-                            text: " *",
-                            style: tsS12W400.copyWith(color: AppColors().colorDE202B))
-                    ]),
-              ),
-            // if (label != null) SizedBox(height: 4),
-            SizedBox(
-              //height: numberOfLines == null ? 50 : null,
-              child: GestureDetector(
-                onTap: () {
-                  if (!isEnabled) {
-                    FocusScope.of(context).unfocus();
-                    onClick!();
-                  }
-                },
-                child: TextFormField(
-                  autofocus: autoFocus,
-                  validator: validator,
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  cursorColor: AppColors().colorBlack,
-                  controller: controller,
-                  initialValue: initialValue,
-                  onChanged: onChanged,
-                  scrollPadding: EdgeInsets.only(
-                      bottom: MediaQuery.of(context).viewInsets.bottom),
-                  keyboardType: kbType,
-                  focusNode: focusNode,
-                  enabled: isEnabled,
-                  textCapitalization: textCapitalization,
-                  inputFormatters: inputFormatters,
-                  maxLines: numberOfLines ?? 1,
-                  minLines: minLines,
-                  obscureText: password ?? false,
-                  style: textStyle ?? tsS16W500.copyWith(color: AppColors().colorBlack),
-                  decoration: InputDecoration(
-                      contentPadding: prefixWidget == null
-                          ? contentPadding ??
-                              EdgeInsets.only(
-                                  left: 0, top: 12, right: 4, bottom: 16)
-                          : contentPadding ??
-                              EdgeInsets.only(
-                                  left: 0, top: 12, right: 4, bottom: 4),
-                      //filled: true,
-                      isDense: true,
-                      suffixIcon: suffixWidget != null
-                          //  suffixIconConstraints: BoxConstraints(minWidth: 15, minHeight: 19,maxWidth: 15, maxHeight: 19,),
-                          ? InkWell(
-                              onTap: onSuffixTap,
-                              child: SizedBox(
-                                width: suffixWidgetWidth,
-                                child: Padding(
-                                  padding: EdgeInsets.only(right: 15),
-                                  child: Align(
-                                      alignment: Alignment.centerRight,
-                                      child: suffixWidget),
-                                ),
-                              ),
-                            )
-                          : null,
-                      errorBorder: InputBorder.none,
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: AppColors().colorBlack),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      focusedErrorBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: AppColors().colorBCBCBC),
-                          borderRadius: BorderRadius.circular(8)),
-                      enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: AppColors().colorBCBCBC),
-                          borderRadius: BorderRadius.circular(8)),
-                      border: OutlineInputBorder(
-                        borderSide: BorderSide(color: AppColors().colorBCBCBC),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      prefixIcon: prefixWidget != null
-                          ? Padding(
-                              padding: prefixPadding ??
-                                  EdgeInsets.only(left: 0, top: 4, right: 4),
-                              child: prefixWidget,
-                            )
-                          : null,
-                      // label: Text(label),
-                      hintText: hint ?? '',
-                      hintStyle:
-                          hintStyle ?? tsS15W500.copyWith(color: AppColors().colorBDBDBD)),
-                ),
+      padding: padding ?? const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (label != null) ...[
+            RichText(
+              text: TextSpan(
+                text: label,
+                style: labelStyle ??
+                    tsS12W400.copyWith(color: AppColors().colorBlack),
+                children: [
+                  if (isMandatory)
+                    TextSpan(
+                      text: " *",
+                      style: tsS12W400.copyWith(color: AppColors().colorDE202B),
+                    ),
+                ],
               ),
             ),
-            if (state.hasError) const Text("erro")
+            SizedBox(height: labelSpacing),
           ],
-        );
-      }),
+          GestureDetector(
+            onTap: () {
+              if (!isEnabled && onClick != null) {
+                FocusScope.of(context).unfocus();
+                onClick!();
+              }
+            },
+            child: TextFormField(
+              autofocus: autoFocus,
+              validator: validator,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              cursorColor: cursorColor ?? focusedColor,
+              controller: controller,
+              initialValue: initialValue,
+              onChanged: onChanged,
+              scrollPadding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
+              keyboardType: kbType,
+              focusNode: focusNode,
+              enabled: isEnabled,
+              textCapitalization: textCapitalization,
+              inputFormatters: inputFormatters,
+              maxLines: numberOfLines ?? 1,
+              minLines: minLines,
+              obscureText: obscureText ?? password ?? false,
+              style: textStyle ??
+                  tsS16W500.copyWith(color: AppColors().colorBlack),
+              decoration: InputDecoration(
+                contentPadding: prefixWidget == null
+                    ? contentPadding ??
+                        const EdgeInsets.only(
+                          left: 12,
+                          top: 12,
+                          right: 12,
+                          bottom: 16,
+                        )
+                    : contentPadding ??
+                        const EdgeInsets.only(
+                          left: 12,
+                          top: 12,
+                          right: 12,
+                          bottom: 12,
+                        ),
+                filled: fillColor != null,
+                fillColor: fillColor,
+                isDense: true,
+                errorMaxLines: 2,
+                errorStyle: TextStyle(
+                  color: AppColors().colorDE202B,
+                  fontSize: 12,
+                  height: 1.2,
+                ),
+                suffixIcon: suffixWidget != null
+                    ? InkWell(
+                        onTap: onSuffixTap,
+                        child: SizedBox(
+                          width: suffixWidgetWidth,
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 15),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: suffixWidget,
+                            ),
+                          ),
+                        ),
+                      )
+                    : null,
+                errorBorder: OutlineInputBorder(
+                  borderSide: BorderSide(
+                    color: AppColors().colorDE202B,
+                    width: 1.2,
+                  ),
+                  borderRadius: BorderRadius.circular(radius),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: focusedColor, width: 1.6),
+                  borderRadius: BorderRadius.circular(radius),
+                ),
+                focusedErrorBorder: OutlineInputBorder(
+                  borderSide: BorderSide(
+                    color: AppColors().colorDE202B,
+                    width: 1.6,
+                  ),
+                  borderRadius: BorderRadius.circular(radius),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: normalColor, width: 1.2),
+                  borderRadius: BorderRadius.circular(radius),
+                ),
+                border: OutlineInputBorder(
+                  borderSide: BorderSide(color: normalColor, width: 1.2),
+                  borderRadius: BorderRadius.circular(radius),
+                ),
+                prefixIcon: prefixWidget != null
+                    ? Padding(
+                        padding: prefixPadding ??
+                            const EdgeInsets.only(left: 12, right: 8),
+                        child: prefixWidget,
+                      )
+                    : null,
+                hintText: hint ?? '',
+                hintStyle: hintStyle ??
+                    tsS15W500.copyWith(color: AppColors().colorBDBDBD),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

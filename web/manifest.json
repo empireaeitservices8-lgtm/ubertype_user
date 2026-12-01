@@ -1,6 +1,6 @@
 {
-    "name": "APP_NAME_PLACEHOLDER",
-    "short_name": "APP_NAME_PLACEHOLDER",
+    "name": "zipo_user",
+    "short_name": "zipo_user",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

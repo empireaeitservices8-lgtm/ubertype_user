@@ -1,6 +1,6 @@
-import 'package:PROJECT_NAME_PLACEHOLDER/config/app_config.dart';
-import 'package:PROJECT_NAME_PLACEHOLDER/utils/connection_failed_screen.dart';
-import 'package:PROJECT_NAME_PLACEHOLDER/utils/extensions.dart';
+import 'package:zipo_user/config/app_config.dart';
+import 'package:zipo_user/utils/connection_failed_screen.dart';
+import 'package:zipo_user/utils/extensions.dart';
 import 'package:flutter/widgets.dart';
 
 import '/utils/exceptions.dart';

@@ -1,8 +1,8 @@
 import 'package:adaptive_theme/adaptive_theme.dart';
-import 'package:PROJECT_NAME_PLACEHOLDER/config/app_config.dart';
-import 'package:PROJECT_NAME_PLACEHOLDER/l10n/app_localizations.dart';
+import 'package:zipo_user/config/app_config.dart';
+import 'package:zipo_user/l10n/app_localizations.dart';
 
-import 'package:PROJECT_NAME_PLACEHOLDER/utils/extensions.dart';
+import 'package:zipo_user/utils/extensions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -45,6 +45,9 @@ class MyApp extends StatelessWidget {
           AppConfig.designWidth.toDouble(),
           AppConfig.designHeight.toDouble(),
         ),
+        minTextAdapt: true,
+        splitScreenMode: true,
+        ensureScreenSize: true,
         builder: (context, child) => AdaptiveTheme(
           initial: AdaptiveThemeMode.dark,
           light: appLightTheme,

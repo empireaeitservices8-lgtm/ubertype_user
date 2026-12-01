@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:PROJECT_NAME_PLACEHOLDER/models/app_error_model.dart';
-import 'package:PROJECT_NAME_PLACEHOLDER/providers/_mixins.dart';
-import 'package:PROJECT_NAME_PLACEHOLDER/utils/extensions.dart';
+import 'package:zipo_user/models/app_error_model.dart';
+import 'package:zipo_user/providers/_mixins.dart';
+import 'package:zipo_user/utils/extensions.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import '_mixins_api.dart';
