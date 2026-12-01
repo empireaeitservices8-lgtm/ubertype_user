@@ -1,4 +1,4 @@
-# APP_NAME_PLACEHOLDER
+# zipo_user
 
 A production-ready, highly scalable Flutter template implementing the **MVVM (Model-View-ViewModel)** architecture pattern. This project serves as a robust base for building cross-platform mobile apps with built-in state management, networking, themes, responsive layouts, and localization.
 
