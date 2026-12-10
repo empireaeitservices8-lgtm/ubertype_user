@@ -62,7 +62,7 @@ class _LocationScreenState extends State<LocationScreen> {
           ),
         ),
         content: Text(
-          'Location access was permanently denied. Open app settings to allow Zipo to access your location.',
+          'Location access was permanently denied. Open app settings to allow XLIV GO to access your location.',
           style: TextStyle(
             color: AppColors().color767389,
             fontSize: 14.sp,
@@ -137,7 +137,7 @@ class _LocationScreenState extends State<LocationScreen> {
                                     horizontal: 12.w,
                                   ),
                                   child: Text(
-                                    'Zipo uses your location to find nearby drivers, set your pickup point and keep you safe.',
+                                    'XLIV GO uses your location to find nearby drivers, set your pickup point and keep you safe.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: AppColors().color767389,

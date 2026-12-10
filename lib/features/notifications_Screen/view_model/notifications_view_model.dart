@@ -41,7 +41,7 @@ class NotificationsViewModel extends ViewModel {
     ),
     AppNotificationItem(
       title: '30% off your next 3 rides',
-      subtitle: 'Use code ZIPO30 before 7 Dec',
+      subtitle: 'Use code XLIVGO30 before 7 Dec',
       time: '8:10 AM',
       icon: Icons.local_offer_outlined,
       style: NotificationBadgeStyle.amber,

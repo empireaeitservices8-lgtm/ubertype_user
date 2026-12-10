@@ -29,7 +29,7 @@ class OffersViewModel extends ViewModel {
     PromoOfferItem(
       title: '30% off next 3 rides',
       subtitle: 'Up to ₹60 per ride · Ends 7 Dec',
-      code: 'ZIPO30',
+      code: 'XLIVGO30',
       icon: Icons.local_offer_outlined,
       style: OfferThemeStyle.purple,
     ),

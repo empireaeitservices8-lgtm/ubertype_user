@@ -165,7 +165,7 @@ class OnboardingScreen extends StatelessWidget {
         ),
         SizedBox(width: 10.w),
         Text(
-          'Zipo',
+          'XLIV GO',
           style: TextStyle(
             color: AppColors().colorWhite,
             fontSize: 24.sp,

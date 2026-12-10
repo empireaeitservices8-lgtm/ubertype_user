@@ -1,7 +1,7 @@
 import 'package:zipo_user/providers/view_model.dart';
 
 class InviteFriendsViewModel extends ViewModel {
-  final String referralCode = 'ZIPO-ALEX100';
+  final String referralCode = 'XLIVGO-ALEX100';
 
   final List<String> steps = const [
     'Share your invite code',

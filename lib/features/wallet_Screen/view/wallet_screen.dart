@@ -57,7 +57,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 ),
                 SizedBox(height: 18.h),
                 Text(
-                  'Add money to Zipo Cash',
+                  'Add money to XLIV GO Cash',
                   style: TextStyle(
                     color: AppColors().color14112B,
                     fontSize: 18.sp,
@@ -90,7 +90,7 @@ class _WalletScreenState extends State<WalletScreen> {
                               Navigator.pop(sheetCtx);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Added ₹$amount to Zipo Cash'),
+                                  content: Text('Added ₹$amount to XLIV GO Cash'),
                                   backgroundColor: AppColors().color10B981,
                                 ),
                               );
@@ -269,7 +269,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Zipo Cash',
+                    'XLIV GO Cash',
                     style: TextStyle(
                       color: AppColors().colorWhite.withValues(alpha: 0.88),
                       fontSize: 13.sp,

@@ -39,7 +39,7 @@ class PaymentViewModel extends ViewModel {
       icon: Icons.phone_android_rounded,
     ),
     PaymentOptionItem(
-      title: 'Zipo Cash',
+      title: 'XLIV GO Cash',
       subtitle: 'Balance ₹1,250',
       icon: Icons.card_giftcard_outlined,
     ),
@@ -49,7 +49,7 @@ class PaymentViewModel extends ViewModel {
 
   int get discountAmount {
     switch (_appliedPromoCode) {
-      case 'ZIPO30':
+      case 'XLIVGO30':
         return 54;
       case 'PREMFREE':
         return baseFare;

@@ -206,7 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _quickPlacesRow(vm),
             SizedBox(height: 20.h),
             Text(
-              'Ride with Zipo',
+              'Ride with XLIV GO',
               style: TextStyle(
                 color: AppColors().color14112B,
                 fontSize: 16.sp,
@@ -443,7 +443,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 SizedBox(height: 2.h),
                 Text(
-                  'Use code ZIPO30',
+                  'Use code XLIVGO30',
                   style: TextStyle(
                     color: AppColors().colorWhite.withValues(alpha: 0.85),
                     fontSize: 12.sp,

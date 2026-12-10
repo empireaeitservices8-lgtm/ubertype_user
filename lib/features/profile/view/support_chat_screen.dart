@@ -133,7 +133,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Zipo Support',
+                  'XLIV GO Support',
                   style: TextStyle(
                     color: AppColors().color14112B,
                     fontSize: 15.sp,

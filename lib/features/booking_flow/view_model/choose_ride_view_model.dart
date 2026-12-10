@@ -22,22 +22,22 @@ class ChooseRideViewModel extends ViewModel {
 
   final List<RideOption> rides = const [
     RideOption(
-      name: 'Zipo Go',
+      name: 'XLIV GO',
       subtitle: '3 min away · 4 seats',
       price: '₹180',
     ),
     RideOption(
-      name: 'Zipo Comfort',
+      name: 'XLIV GO Comfort',
       subtitle: '4 min away · Newer cars',
       price: '₹240',
     ),
     RideOption(
-      name: 'Zipo XL',
+      name: 'XLIV GO XL',
       subtitle: '6 min away · 6 seats',
       price: '₹320',
     ),
     RideOption(
-      name: 'Zipo Auto',
+      name: 'XLIV GO Auto',
       subtitle: '2 min away · 3 seats',
       price: '₹95',
     ),

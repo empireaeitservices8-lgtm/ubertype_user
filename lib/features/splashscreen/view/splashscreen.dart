@@ -204,7 +204,7 @@ class _SplashScreenState extends State<SplashScreen>
                       child: SlideTransition(
                         position: _titleSlide,
                         child: Text(
-                          'Zipo',
+                          'XLIV GO',
                           style: TextStyle(
                             color: AppColors().colorWhite,
                             fontSize: 40.sp,

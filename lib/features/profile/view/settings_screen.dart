@@ -102,7 +102,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         content: Text(
-          'Are you sure you want to log out of your Zipo account?',
+          'Are you sure you want to log out of your XLIV GO account?',
           style: TextStyle(
             color: AppColors().color767389,
             fontSize: 14.sp,
@@ -182,7 +182,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 SizedBox(height: 24.h),
                                 Center(
                                   child: Text(
-                                    'Zipo v2.4.0',
+                                    'XLIV GO v2.4.0',
                                     style: TextStyle(
                                       color: AppColors().color767389.withValues(
                                         alpha: 0.7,

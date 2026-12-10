@@ -109,7 +109,7 @@ class _ZipoOneScreenState extends State<ZipoOneScreen> {
                                       SizedBox(height: 20.h),
                                       Center(
                                         child: Text(
-                                          'Zipo One',
+                                          'XLIV GO One',
                                           style: TextStyle(
                                             color: AppColors().colorWhite,
                                             fontSize: 30.sp,
@@ -376,7 +376,7 @@ class _ZipoOneScreenState extends State<ZipoOneScreen> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    'Zipo One ${vm.selectedPlanSummary} trial activated!',
+                    'XLIV GO One ${vm.selectedPlanSummary} trial activated!',
                   ),
                   backgroundColor: AppColors().color10B981,
                 ),
@@ -385,7 +385,7 @@ class _ZipoOneScreenState extends State<ZipoOneScreen> {
             },
             child: Center(
               child: Text(
-                'Join Zipo One',
+                'Join XLIV GO One',
                 style: TextStyle(
                   color: AppColors().colorWhite,
                   fontSize: 16.sp,

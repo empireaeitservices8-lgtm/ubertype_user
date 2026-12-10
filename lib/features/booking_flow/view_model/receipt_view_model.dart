@@ -19,6 +19,6 @@ class ReceiptViewModel extends ViewModel {
     FareLineItem(label: 'Trip fare', amount: '₹210.00'),
     FareLineItem(label: 'Booking fee', amount: '₹10.00'),
     FareLineItem(label: 'Taxes & GST', amount: '₹20.00'),
-    FareLineItem(label: 'Promo ZIPO30', amount: '-₹0.00'),
+    FareLineItem(label: 'Promo XLIVGO30', amount: '-₹0.00'),
   ];
 }

@@ -51,7 +51,7 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
         ),
         content: Text(
-          'Are you sure you want to log out of your Zipo account?',
+          'Are you sure you want to log out of your XLIV GO account?',
           style: TextStyle(
             color: AppColors().color767389,
             fontSize: 14.sp,
@@ -329,7 +329,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Join Zipo One',
+                        'Join XLIV GO One',
                         style: TextStyle(
                           color: AppColors().colorWhite,
                           fontSize: 15.sp,
