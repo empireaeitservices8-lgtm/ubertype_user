@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "27311549608",
+    "project_id": "xliv-go",
+    "storage_bucket": "xliv-go.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:27311549608:android:b0ba197183f5a650d0a69d",
+        "android_client_info": {
+          "package_name": "com.xlivgo.user"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAVstzAZxwX13XWmL-mJ3cstbuPiFh57WU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

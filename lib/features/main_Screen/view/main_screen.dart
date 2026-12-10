@@ -20,18 +20,25 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   late final MainViewModel _viewModel;
 
-  late final List<Widget> _pages;
-
   @override
   void initState() {
     super.initState();
     _viewModel = MainViewModel();
-    _pages = const [
-      HomeScreen(),
-      ActivityScreen(),
-      WalletScreen(),
-      AccountScreen(),
-    ];
+  }
+
+  Widget _buildCurrentPage(int index) {
+    switch (index) {
+      case 0:
+        return const HomeScreen();
+      case 1:
+        return const ActivityScreen();
+      case 2:
+        return const WalletScreen();
+      case 3:
+        return const AccountScreen();
+      default:
+        return const HomeScreen();
+    }
   }
 
   @override
@@ -48,10 +55,7 @@ class _MainScreenState extends State<MainScreen> {
         builder: (context, vm, _) {
           return Scaffold(
             backgroundColor: AppColors().colorWhite,
-            body: IndexedStack(
-              index: vm.currentIndex,
-              children: _pages,
-            ),
+            body: _buildCurrentPage(vm.currentIndex),
             bottomNavigationBar: _bottomNavBar(vm),
           );
         },

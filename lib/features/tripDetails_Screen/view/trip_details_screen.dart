@@ -7,6 +7,7 @@ import 'package:zipo_user/features/booking_flow/view/choose_ride_screen.dart';
 import 'package:zipo_user/features/profile/view/help_center_screen.dart';
 import 'package:zipo_user/features/booking_flow/view/receipt_screen.dart';
 import 'package:zipo_user/features/tripDetails_Screen/view_model/trip_details_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class TripDetailsScreenParams {
@@ -33,6 +34,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   void initState() {
     super.initState();
     _viewModel = TripDetailsViewModel(trip: widget.params?.trip);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchTripDetails(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -61,6 +65,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                     children: [
                       SizedBox(height: 14.h),
                       _topBar(context),
+                      if (vm.isLoading) ...[
+                        SizedBox(height: 12.h),
+                        LinearProgressIndicator(
+                          color: AppColors().color5B3DF5,
+                          backgroundColor: AppColors().colorECE8FF,
+                          minHeight: 3,
+                        ),
+                      ],
                       SizedBox(height: 20.h),
                       _routeMapCard(trip.dateShort),
                       SizedBox(height: 22.h),

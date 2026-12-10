@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/location_Screen/view/location_screen.dart';
+import 'package:zipo_user/features/login_Screen/view/login_screen.dart';
 import 'package:zipo_user/features/profile_SetupScreen/view_model/profile_setup_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 import 'package:zipo_user/widgets/app_custom_text_field.dart';
 
@@ -240,6 +242,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               onTap: () {
                 if (Navigator.canPop(context)) {
                   Navigator.pop(context);
+                } else {
+                  Navigator.pushReplacementNamed(
+                    context,
+                    LoginScreen.routeName,
+                  );
                 }
               },
               child: SizedBox(
@@ -403,20 +410,45 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(27.r),
-            onTap: () {
-              if (vm.validateProfile()) {
-                Navigator.pushNamed(context, LocationScreen.routeName);
-              }
-            },
+            onTap: vm.isLoading
+                ? null
+                : () async {
+                    if (!vm.validateProfile()) return;
+                    FocusScope.of(context).unfocus();
+                    final response = await vm.completeProfile(
+                      onError: (msg) => showToast(msg),
+                    );
+                    if (response != null && context.mounted) {
+                      if (response.message.isNotEmpty) {
+                        showToast(response.message);
+                      }
+                      Navigator.pushNamedAndRemoveUntil(
+                        context,
+                        LocationScreen.routeName,
+                        (route) => false,
+                      );
+                    }
+                  },
             child: Center(
-              child: Text(
-                'Finish setup',
-                style: TextStyle(
-                  color: AppColors().colorWhite,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: vm.isLoading
+                  ? SizedBox(
+                      width: 22.r,
+                      height: 22.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors().colorWhite,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      'Finish setup',
+                      style: TextStyle(
+                        color: AppColors().colorWhite,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
         ),

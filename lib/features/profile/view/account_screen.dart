@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -13,6 +14,8 @@ import 'package:zipo_user/features/booking_flow/view/safety_toolkit_screen.dart'
 import 'package:zipo_user/features/profile/view/saved_places_screen.dart';
 import 'package:zipo_user/features/profile/view/settings_screen.dart';
 import 'package:zipo_user/features/profile/view/zipo_one_screen.dart';
+import 'package:zipo_user/helpers/sp_helper.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -29,6 +32,9 @@ class _AccountScreenState extends State<AccountScreen> {
   void initState() {
     super.initState();
     _viewModel = AccountViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchProfile(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -69,8 +75,10 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
+              await SpHelper.clearAll();
+              if (!mounted) return;
               Navigator.pushNamedAndRemoveUntil(
                 context,
                 LoginScreen.routeName,
@@ -101,39 +109,55 @@ class _AccountScreenState extends State<AccountScreen> {
           body: SafeArea(
             child: Consumer<AccountViewModel>(
               builder: (context, vm, _) {
-                return SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  padding: EdgeInsets.symmetric(horizontal: 20.w),
-                  child: Column(
-                    children: [
-                      SizedBox(height: 52.h),
-                      _profileHeader(context, vm),
-                      SizedBox(height: 20.h),
-                      _quickActionsRow(context),
-                      SizedBox(height: 16.h),
-                      _zipoOneBanner(context),
-                      SizedBox(height: 16.h),
-                      _menuCard(context),
-                      SizedBox(height: 22.h),
-                      GestureDetector(
-                        onTap: _confirmLogout,
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 16.w,
-                            vertical: 8.h,
+                return RefreshIndicator(
+                  color: AppColors().color5B3DF5,
+                  onRefresh: () =>
+                      vm.fetchProfile(onError: (msg) => showToast(msg)),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: ClampingScrollPhysics(),
+                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 20.w),
+                    child: Column(
+                      children: [
+                        if (vm.isLoading)
+                          Padding(
+                            padding: EdgeInsets.only(top: 12.h),
+                            child: LinearProgressIndicator(
+                              color: AppColors().color5B3DF5,
+                              backgroundColor: AppColors().colorECE8FF,
+                              minHeight: 3,
+                            ),
                           ),
-                          child: Text(
-                            'Log out',
-                            style: TextStyle(
-                              color: AppColors().colorEA4335,
-                              fontSize: 14.sp,
-                              fontWeight: FontWeight.w700,
+                        SizedBox(height: vm.isLoading ? 36.h : 52.h),
+                        _profileHeader(context, vm),
+                        SizedBox(height: 20.h),
+                        _quickActionsRow(context),
+                        SizedBox(height: 16.h),
+                        _zipoOneBanner(context),
+                        SizedBox(height: 16.h),
+                        _menuCard(context),
+                        SizedBox(height: 22.h),
+                        GestureDetector(
+                          onTap: _confirmLogout,
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 16.w,
+                              vertical: 8.h,
+                            ),
+                            child: Text(
+                              'Log out',
+                              style: TextStyle(
+                                color: AppColors().colorEA4335,
+                                fontSize: 14.sp,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      SizedBox(height: 18.h),
-                    ],
+                        SizedBox(height: 18.h),
+                      ],
+                    ),
                   ),
                 );
               },
@@ -145,6 +169,9 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Widget _profileHeader(BuildContext context, AccountViewModel vm) {
+    final photoUrl = vm.profilePhoto;
+    final hasPhoto = photoUrl != null && photoUrl.trim().isNotEmpty;
+
     return Row(
       children: [
         Container(
@@ -155,14 +182,31 @@ class _AccountScreenState extends State<AccountScreen> {
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
-          child: Text(
-            vm.userInitial,
-            style: TextStyle(
-              color: AppColors().colorWhite,
-              fontSize: 24.sp,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          child: hasPhoto
+              ? ClipOval(
+                  child: CachedNetworkImage(
+                    imageUrl: photoUrl,
+                    width: 56.r,
+                    height: 56.r,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, __, ___) => Text(
+                      vm.userInitial,
+                      style: TextStyle(
+                        color: AppColors().colorWhite,
+                        fontSize: 24.sp,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                )
+              : Text(
+                  vm.userInitial,
+                  style: TextStyle(
+                    color: AppColors().colorWhite,
+                    fontSize: 24.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
         ),
         SizedBox(width: 14.w),
         Expanded(
@@ -204,8 +248,11 @@ class _AccountScreenState extends State<AccountScreen> {
           borderRadius: BorderRadius.circular(18.r),
           child: InkWell(
             borderRadius: BorderRadius.circular(18.r),
-            onTap: () {
-              Navigator.pushNamed(context, EditProfileScreen.routeName);
+            onTap: () async {
+              await Navigator.pushNamed(context, EditProfileScreen.routeName);
+              if (mounted) {
+                vm.fetchProfile(onError: (msg) => showToast(msg));
+              }
             },
             child: SizedBox(
               width: 42.w,

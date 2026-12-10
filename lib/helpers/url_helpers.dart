@@ -7,12 +7,12 @@ class UrlHelpers {
   static String get baseURL {
     switch (server) {
       case EnumBuildEnvironment.live:
-        return '/// add url for live';
+        return 'https://xlivgouser.pythonanywhere.com/api/';
       case EnumBuildEnvironment.uat:
-        return '/// add url for uat';
+        return 'https://xlivgouser.pythonanywhere.com/api/';
       case EnumBuildEnvironment.dg:
-        return '/// add url for dg';
-      }
+        return 'https://xlivgouser.pythonanywhere.com/api/';
+    }
   }
 
   static String get key {

@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/login_Screen/view_model/login_view_model.dart';
 import 'package:zipo_user/features/otpVerify_Screen/view/otp_verify_screen.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 import 'package:zipo_user/widgets/app_custom_text_field.dart';
 
@@ -264,26 +265,52 @@ class _LoginScreenState extends State<LoginScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(27.r),
-            onTap: () {
-              if (vm.validatePhone()) {
-                Navigator.pushNamed(
-                  context,
-                  OtpVerifyScreen.routeName,
-                  arguments: OtpVerifyScreenParams(
-                    phoneNumber: vm.formattedPhoneNumber,
-                  ),
-                );
-              }
-            },
+            onTap: vm.isLoading
+                ? null
+                : () async {
+                    if (!vm.validatePhone()) return;
+                    FocusScope.of(context).unfocus();
+                    final response = await vm.sendOtp(
+                      onError: (msg) => showToast(msg),
+                    );
+                    if (response != null && context.mounted) {
+                      if (response.message.isNotEmpty) {
+                        showToast(response.message);
+                      }
+                      Navigator.pushNamed(
+                        context,
+                        OtpVerifyScreen.routeName,
+                        arguments: OtpVerifyScreenParams(
+                          phoneNumber: vm.formattedPhoneNumber,
+                          rawPhoneNumber: response.phoneNumber.isNotEmpty
+                              ? response.phoneNumber
+                              : vm.rawPhoneNumber,
+                          resendInSeconds: response.resendInSeconds,
+                          debugOtp: response.debugOtp,
+                        ),
+                      );
+                    }
+                  },
             child: Center(
-              child: Text(
-                'Continue',
-                style: TextStyle(
-                  color: AppColors().colorWhite,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: vm.isLoading
+                  ? SizedBox(
+                      width: 22.r,
+                      height: 22.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors().colorWhite,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      'Continue',
+                      style: TextStyle(
+                        color: AppColors().colorWhite,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
         ),

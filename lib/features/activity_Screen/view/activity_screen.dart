@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:zipo_user/features/activity_Screen/view_model/activity_view_model.dart';
 import 'package:zipo_user/features/booking_flow/view/choose_ride_screen.dart';
 import 'package:zipo_user/features/tripDetails_Screen/view/trip_details_screen.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class ActivityScreen extends StatefulWidget {
@@ -21,6 +22,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
   void initState() {
     super.initState();
     _viewModel = ActivityViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchRides(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -60,15 +64,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                       _segmentedTabs(vm),
                       SizedBox(height: 18.h),
                       Expanded(
-                        child: ListView.separated(
-                          physics: const ClampingScrollPhysics(),
-                          padding: EdgeInsets.only(bottom: 18.h),
-                          itemCount: trips.length,
-                          separatorBuilder: (_, __) => SizedBox(height: 14.h),
-                          itemBuilder: (context, index) {
-                            return _tripCard(context, trips[index]);
-                          },
-                        ),
+                        child: _buildBody(context, vm, trips),
                       ),
                     ],
                   ),
@@ -94,14 +90,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
             child: _tabPill(
               label: 'Past',
               isSelected: vm.selectedTab == 0,
-              onTap: () => vm.selectTab(0),
+              onTap: () => vm.selectTab(0, onError: (msg) => showToast(msg)),
             ),
           ),
           Expanded(
             child: _tabPill(
               label: 'Upcoming',
               isSelected: vm.selectedTab == 1,
-              onTap: () => vm.selectTab(1),
+              onTap: () => vm.selectTab(1, onError: (msg) => showToast(msg)),
             ),
           ),
         ],
@@ -134,6 +130,80 @@ class _ActivityScreenState extends State<ActivityScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    ActivityViewModel vm,
+    List<ActivityTripItem> trips,
+  ) {
+    if (vm.isLoading && trips.isEmpty) {
+      return Center(
+        child: CircularProgressIndicator(
+          color: AppColors().color5B3DF5,
+        ),
+      );
+    }
+
+    if (trips.isEmpty) {
+      return RefreshIndicator(
+        color: AppColors().color5B3DF5,
+        onRefresh: () => vm.fetchRides(onError: (msg) => showToast(msg)),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            SizedBox(height: 120.h),
+            Center(
+              child: Text(
+                vm.errorMessage ??
+                    (vm.selectedTab == 0
+                        ? 'No past rides yet'
+                        : 'No upcoming rides'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors().color767389,
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            if (vm.errorMessage != null) ...[
+              SizedBox(height: 12.h),
+              Center(
+                child: TextButton(
+                  onPressed: () =>
+                      vm.fetchRides(onError: (msg) => showToast(msg)),
+                  child: Text(
+                    'Retry',
+                    style: TextStyle(
+                      color: AppColors().color5B3DF5,
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      color: AppColors().color5B3DF5,
+      onRefresh: () => vm.fetchRides(onError: (msg) => showToast(msg)),
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: ClampingScrollPhysics(),
+        ),
+        padding: EdgeInsets.only(bottom: 18.h),
+        itemCount: trips.length,
+        separatorBuilder: (_, __) => SizedBox(height: 14.h),
+        itemBuilder: (context, index) {
+          return _tripCard(context, trips[index]);
+        },
       ),
     );
   }

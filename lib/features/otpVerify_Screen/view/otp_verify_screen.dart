@@ -1,6 +1,7 @@
+import 'package:zipo_user/features/main_Screen/view/main_screen.dart';
 import 'package:zipo_user/features/otpVerify_Screen/view_model/otp_verify_view_model.dart';
 import 'package:zipo_user/features/profile_SetupScreen/view/profile_setup_screen.dart';
-
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,8 +10,16 @@ import 'package:provider/provider.dart';
 
 class OtpVerifyScreenParams {
   final String phoneNumber;
+  final String? rawPhoneNumber;
+  final int resendInSeconds;
+  final String? debugOtp;
 
-  const OtpVerifyScreenParams({required this.phoneNumber});
+  const OtpVerifyScreenParams({
+    required this.phoneNumber,
+    this.rawPhoneNumber,
+    this.resendInSeconds = 30,
+    this.debugOtp,
+  });
 }
 
 class OtpVerifyScreen extends StatefulWidget {
@@ -30,7 +39,15 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   @override
   void initState() {
     super.initState();
-    _viewModel = OtpVerifyViewModel();
+    final rawPhone = widget.params?.rawPhoneNumber ??
+        (widget.params?.phoneNumber ?? '').replaceAll(RegExp(r'\D'), '');
+    final normalizedPhone = rawPhone.length > 10
+        ? rawPhone.substring(rawPhone.length - 10)
+        : rawPhone;
+    _viewModel = OtpVerifyViewModel(
+      phoneNumber: normalizedPhone,
+      initialCountdownSeconds: widget.params?.resendInSeconds ?? 30,
+    );
   }
 
   @override
@@ -187,7 +204,10 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   Widget _resendRow(OtpVerifyViewModel vm) {
     if (vm.canResend) {
       return GestureDetector(
-        onTap: vm.resendCode,
+        onTap: () => vm.resendCode(
+          onSuccess: (msg) => showToast(msg),
+          onError: (msg) => showToast(msg),
+        ),
         child: Text(
           'Resend code',
           style: TextStyle(
@@ -232,20 +252,51 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(27.r),
-            onTap: () {
-              if (vm.validateOtp()) {
-                Navigator.pushNamed(context, ProfileSetupScreen.routeName);
-              }
-            },
+            onTap: vm.isLoading
+                ? null
+                : () async {
+                    if (!vm.validateOtp()) return;
+                    final response = await vm.verifyOtp(
+                      onError: (msg) => showToast(msg),
+                    );
+                    if (response != null && context.mounted) {
+                      if (response.message.isNotEmpty) {
+                        showToast(response.message);
+                      }
+                      if (response.needsProfileCompletion) {
+                        Navigator.pushReplacementNamed(
+                          context,
+                          ProfileSetupScreen.routeName,
+                        );
+                      } else {
+                        Navigator.pushNamedAndRemoveUntil(
+                          context,
+                          MainScreen.routeName,
+                          (route) => false,
+                        );
+                      }
+                    }
+                  },
             child: Center(
-              child: Text(
-                'Verify',
-                style: TextStyle(
-                  color: AppColors().colorWhite,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: vm.isLoading
+                  ? SizedBox(
+                      width: 22.r,
+                      height: 22.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors().colorWhite,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      'Verify',
+                      style: TextStyle(
+                        color: AppColors().colorWhite,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
         ),

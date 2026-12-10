@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:zipo_user/features/addCard_Screen/view/add_card_screen.dart';
 import 'package:zipo_user/features/booking_flow/view/payment_screen.dart';
 import 'package:zipo_user/features/wallet_Screen/view_model/wallet_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class WalletScreen extends StatefulWidget {
@@ -21,6 +22,9 @@ class _WalletScreenState extends State<WalletScreen> {
   void initState() {
     super.initState();
     _viewModel = WalletViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchWallet(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -133,80 +137,109 @@ class _WalletScreenState extends State<WalletScreen> {
           body: SafeArea(
             child: Consumer<WalletViewModel>(
               builder: (context, vm, _) {
-                return SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  padding: EdgeInsets.symmetric(horizontal: 20.w),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(height: 30.h),
-                      Text(
-                        'Wallet',
-                        style: TextStyle(
-                          color: AppColors().color14112B,
-                          fontSize: 26.sp,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                      SizedBox(height: 16.h),
-                      _zipoCashCard(vm),
-                      SizedBox(height: 24.h),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Payment methods',
-                            style: TextStyle(
-                              color: AppColors().color14112B,
-                              fontSize: 15.sp,
-                              fontWeight: FontWeight.w700,
-                            ),
+                return RefreshIndicator(
+                  color: AppColors().color5B3DF5,
+                  onRefresh: () =>
+                      vm.fetchWallet(onError: (msg) => showToast(msg)),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: ClampingScrollPhysics(),
+                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 20.w),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(height: 30.h),
+                        Text(
+                          'Wallet',
+                          style: TextStyle(
+                            color: AppColors().color14112B,
+                            fontSize: 26.sp,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
                           ),
-                          GestureDetector(
-                            onTap: () {
-                              Navigator.pushNamed(
-                                context,
-                                AddCardScreen.routeName,
-                              );
-                            },
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.add_rounded,
-                                  color: AppColors().color5B3DF5,
-                                  size: 16.sp,
-                                ),
-                                SizedBox(width: 2.w),
-                                Text(
-                                  'Add card',
-                                  style: TextStyle(
-                                    color: AppColors().color5B3DF5,
-                                    fontSize: 13.sp,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
+                        ),
+                        if (vm.isLoading) ...[
+                          SizedBox(height: 12.h),
+                          LinearProgressIndicator(
+                            color: AppColors().color5B3DF5,
+                            backgroundColor: AppColors().colorECE8FF,
+                            minHeight: 3,
                           ),
                         ],
-                      ),
-                      SizedBox(height: 12.h),
-                      _paymentMethodsCard(context),
-                      SizedBox(height: 24.h),
-                      Text(
-                        'Recent transactions',
-                        style: TextStyle(
-                          color: AppColors().color14112B,
-                          fontSize: 15.sp,
-                          fontWeight: FontWeight.w700,
+                        SizedBox(height: 16.h),
+                        _zipoCashCard(vm),
+                        SizedBox(height: 24.h),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Payment methods',
+                              style: TextStyle(
+                                color: AppColors().color14112B,
+                                fontSize: 15.sp,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.pushNamed(
+                                  context,
+                                  AddCardScreen.routeName,
+                                );
+                              },
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.add_rounded,
+                                    color: AppColors().color5B3DF5,
+                                    size: 16.sp,
+                                  ),
+                                  SizedBox(width: 2.w),
+                                  Text(
+                                    'Add card',
+                                    style: TextStyle(
+                                      color: AppColors().color5B3DF5,
+                                      fontSize: 13.sp,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      SizedBox(height: 12.h),
-                      ...vm.transactions.map(_transactionRow),
-                      SizedBox(height: 20.h),
-                    ],
+                        SizedBox(height: 12.h),
+                        _paymentMethodsCard(context, vm),
+                        SizedBox(height: 24.h),
+                        Text(
+                          'Recent transactions',
+                          style: TextStyle(
+                            color: AppColors().color14112B,
+                            fontSize: 15.sp,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        SizedBox(height: 12.h),
+                        if (vm.transactions.isEmpty && !vm.isLoading)
+                          Padding(
+                            padding: EdgeInsets.symmetric(vertical: 20.h),
+                            child: Center(
+                              child: Text(
+                                'No recent transactions',
+                                style: TextStyle(
+                                  color: AppColors().color767389,
+                                  fontSize: 13.sp,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          ...vm.transactions.map(_transactionRow),
+                        SizedBox(height: 20.h),
+                      ],
+                    ),
                   ),
                 );
               },
@@ -318,7 +351,25 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
-  Widget _paymentMethodsCard(BuildContext context) {
+  Widget _paymentMethodsCard(BuildContext context, WalletViewModel vm) {
+    if (vm.paymentMethods.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 18.h),
+        decoration: BoxDecoration(
+          color: AppColors().colorWhite,
+          borderRadius: BorderRadius.circular(18.r),
+        ),
+        child: Text(
+          vm.isLoading ? 'Loading payment methods...' : 'No payment methods added',
+          style: TextStyle(
+            color: AppColors().color767389,
+            fontSize: 13.sp,
+          ),
+        ),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors().colorWhite,
@@ -326,24 +377,23 @@ class _WalletScreenState extends State<WalletScreen> {
       ),
       child: Column(
         children: [
-          _paymentMethodTile(
-            context: context,
-            icon: Icons.credit_card_outlined,
-            title: 'Visa •••• 4821',
-            subtitle: 'Default',
-          ),
-          Divider(
-            height: 1,
-            indent: 66.w,
-            endIndent: 16.w,
-            color: AppColors().colorE5E3EE,
-          ),
-          _paymentMethodTile(
-            context: context,
-            icon: Icons.phone_outlined,
-            title: 'UPI · alex@upi',
-            subtitle: 'Linked',
-          ),
+          for (int i = 0; i < vm.paymentMethods.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 66.w,
+                endIndent: 16.w,
+                color: AppColors().colorE5E3EE,
+              ),
+            _paymentMethodTile(
+              context: context,
+              icon: vm.paymentMethods[i].isCard
+                  ? Icons.credit_card_outlined
+                  : Icons.phone_outlined,
+              title: vm.paymentMethods[i].displayLabel,
+              subtitle: vm.paymentMethods[i].subtitle,
+            ),
+          ],
         ],
       ),
     );

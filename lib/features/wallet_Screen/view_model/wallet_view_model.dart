@@ -1,50 +1,34 @@
+import 'package:flutter/foundation.dart';
+import 'package:zipo_user/features/wallet_Screen/model/wallet_response.dart';
+import 'package:zipo_user/features/wallet_Screen/repository/wallet_repository.dart';
 import 'package:zipo_user/providers/view_model.dart';
 
-class WalletTransactionItem {
-  final String title;
-  final String date;
-  final int amount;
-  final bool isCredit;
-
-  const WalletTransactionItem({
-    required this.title,
-    required this.date,
-    required this.amount,
-    required this.isCredit,
-  });
-
-  String get formattedAmount => isCredit ? '+₹$amount' : '-₹$amount';
-}
+export 'package:zipo_user/features/wallet_Screen/model/wallet_response.dart';
 
 class WalletViewModel extends ViewModel {
-  double _balance = 1250.00;
+  final WalletRepository _repository;
+
+  WalletViewModel({WalletRepository? repository})
+      : _repository = repository ?? WalletRepository();
+
+  double _balance = 0.00;
   double get balance => _balance;
+
+  String _currency = 'INR';
+  String get currency => _currency;
 
   final List<int> quickTopUpAmounts = const [100, 250, 500, 1000];
 
-  final List<WalletTransactionItem> _transactions = [
-    const WalletTransactionItem(
-      title: 'Ride to Tech Park',
-      date: '30 Nov',
-      amount: 240,
-      isCredit: false,
-    ),
-    const WalletTransactionItem(
-      title: 'Wallet top-up',
-      date: '28 Nov',
-      amount: 500,
-      isCredit: true,
-    ),
-    const WalletTransactionItem(
-      title: 'Ride to City Hospital',
-      date: '28 Nov',
-      amount: 110,
-      isCredit: false,
-    ),
-  ];
+  List<WalletPaymentMethod> _paymentMethods = [];
+  List<WalletPaymentMethod> get paymentMethods =>
+      List.unmodifiable(_paymentMethods);
 
+  List<WalletTransactionItem> _transactions = [];
   List<WalletTransactionItem> get transactions =>
       List.unmodifiable(_transactions);
+
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
 
   String get formattedBalance {
     final parts = _balance.toStringAsFixed(2).split('.');
@@ -57,18 +41,55 @@ class WalletViewModel extends ViewModel {
     return '₹$formattedWhole.$decimal';
   }
 
+  Future<void> fetchWallet({ValueChanged<String>? onError}) async {
+    isLoading = true;
+    _errorMessage = null;
+    bool errorHandled = false;
+
+    try {
+      await _repository.getWallet(
+        onSuccess: (response) {
+          _balance = response.wallet.balance;
+          _currency = response.wallet.currency;
+          _paymentMethods = response.paymentMethods;
+          _transactions = response.recentTransactions;
+          _errorMessage = null;
+          notifyListeners();
+        },
+        onError: (err) {
+          errorHandled = true;
+          final msg = err.message.trim().isNotEmpty
+              ? err.message.trim()
+              : 'Failed to load wallet.';
+          _errorMessage = msg;
+          notifyListeners();
+          onError?.call(msg);
+        },
+      );
+    } catch (_) {
+      if (!errorHandled) {
+        const fallback = 'Failed to load wallet.';
+        _errorMessage = fallback;
+        notifyListeners();
+        onError?.call(fallback);
+      }
+    } finally {
+      isLoading = false;
+    }
+  }
+
   void addMoney(int amount) {
     if (amount <= 0) return;
     _balance += amount;
-    _transactions.insert(
-      0,
+    _transactions = [
       WalletTransactionItem(
         title: 'Wallet top-up',
         date: 'Today',
-        amount: amount,
+        amount: amount.toDouble(),
         isCredit: true,
       ),
-    );
+      ..._transactions,
+    ];
     notifyListeners();
   }
 }

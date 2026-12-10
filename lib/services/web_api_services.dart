@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:zipo_user/models/app_error_model.dart';
 import 'package:zipo_user/providers/_mixins.dart';
+import 'package:zipo_user/utils/api_logger.dart';
 import 'package:zipo_user/utils/extensions.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -15,13 +16,7 @@ class WebAPIService with WebAPIMixin, MixinAPIProvider {
               "accept": "application/json",
             })) {
     if (kDebugMode) {
-      dio.interceptors.add(LogInterceptor(
-        responseHeader: false,
-        responseBody: true,
-        requestBody: true,
-        requestHeader: true,
-      ));
-      // ..interceptors.add(AppStackInterceptorBuilder.appStackInterceptor);
+      dio.interceptors.add(_WebApiLoggerInterceptor());
     }
   }
 
@@ -40,9 +35,10 @@ class WebAPIService with WebAPIMixin, MixinAPIProvider {
           _dio.options.headers.remove('Authorization');
         }
         if (initToken) {
+          final prefix = token!.contains('.') ? 'Bearer' : 'Token';
           _dio.options.headers
-              .putIfAbsent('Authorization', () => 'Bearer $token');
-          debugPrint('Authorization==>${token!}');
+              .putIfAbsent('Authorization', () => '$prefix $token');
+          debugPrint('Authorization==>$prefix $token');
         }
         return true;
       });
@@ -116,5 +112,68 @@ class WebAPIService with WebAPIMixin, MixinAPIProvider {
         onError?.call(msg);
       },
     );
+  }
+
+  Future<T> executeListAPI<T>({
+    required Future<Response<dynamic>> methodToCall,
+    required FutureOr<T> Function(
+      List<dynamic> value,
+    ) converter,
+    Function(AppError msg)? onError,
+    Function(T value)? onSuccess,
+    Function? functionToRefresh,
+  }) {
+    return methodToCall
+        .then(validateResListData)
+        .then(converter)
+        .then((value) {
+      onSuccess?.call(value);
+      return value;
+    }).catchError((ex) {
+      onDioError(ex, 'executeListAPI', apiFunction: functionToRefresh);
+      throw ex;
+    }, test: (ex) => ex is DioException).handleAPIException(
+      handleAPIException: handleAPIException,
+      onShowError: (msg) {
+        onError?.call(msg);
+      },
+    );
+  }
+}
+
+class _WebApiLoggerInterceptor extends Interceptor {
+  static const _tag = 'WebAPIService';
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    ApiLogger.request(
+      tag: _tag,
+      method: options.method,
+      url: options.uri.toString(),
+      body: options.data,
+    );
+    handler.next(options);
+  }
+
+  @override
+  void onResponse(Response response, ResponseInterceptorHandler handler) {
+    ApiLogger.response(
+      tag: _tag,
+      url: response.requestOptions.uri.toString(),
+      data: response.data,
+    );
+    handler.next(response);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    final status = err.response?.statusCode?.toString() ?? err.type.name;
+    ApiLogger.error(
+      tag: _tag,
+      url: err.requestOptions.uri.toString(),
+      message: '$status: ${err.message ?? 'Unknown error'}',
+      data: err.response?.data,
+    );
+    handler.next(err);
   }
 }

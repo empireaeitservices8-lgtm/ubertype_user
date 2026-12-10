@@ -1,4 +1,4 @@
-package com.zipo.user
+package com.xlivgo.user
 
 import io.flutter.embedding.android.FlutterActivity
 

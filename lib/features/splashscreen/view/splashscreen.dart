@@ -1,7 +1,10 @@
 import 'dart:async';
 
-import 'package:zipo_user/features/onboarding_Screen/view/onboarding_screen.dart';
+import 'package:zipo_user/features/login_Screen/view/login_screen.dart';
+import 'package:zipo_user/features/main_Screen/view/main_screen.dart';
+import 'package:zipo_user/helpers/sp_helper.dart';
 import 'package:zipo_user/providers/theme_provider.dart';
+import 'package:zipo_user/utils/sp_keys.dart' as sp_keys;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -113,9 +116,14 @@ class _SplashScreenState extends State<SplashScreen>
 
     _mainController.forward();
 
-    _navTimer = Timer(const Duration(seconds: 3), () {
+    _navTimer = Timer(const Duration(seconds: 3), () async {
+      final token = await SpHelper.getString(sp_keys.keyToken);
       if (!mounted) return;
-      Navigator.pushNamed(context, OnboardingScreen.routeName);
+      if (token != null && token.trim().isNotEmpty) {
+        Navigator.pushReplacementNamed(context, MainScreen.routeName);
+      } else {
+        Navigator.pushReplacementNamed(context, LoginScreen.routeName);
+      }
     });
   }
 

@@ -112,6 +112,36 @@ mixin WebAPIMixin {
               data: error.response,
             );
           }
+
+          if (data.containsKey('detail') && data['detail'] != null) {
+            throw APIException(
+              enumProperty: EnumAPIExceptions.dataSuccessFalse,
+              message: data['detail'].toString(),
+              data: error.response,
+            );
+          }
+
+          if (data.containsKey('error') && data['error'] != null) {
+            throw APIException(
+              enumProperty: EnumAPIExceptions.dataSuccessFalse,
+              message: data['error'].toString(),
+              data: error.response,
+            );
+          }
+
+          if (data.isNotEmpty) {
+            final firstVal = data.values.first;
+            final extracted = firstVal is List && firstVal.isNotEmpty
+                ? firstVal.first.toString()
+                : firstVal?.toString();
+            if (extracted != null && extracted.isNotEmpty) {
+              throw APIException(
+                enumProperty: EnumAPIExceptions.dataSuccessFalse,
+                message: extracted,
+                data: error.response,
+              );
+            }
+          }
         }
 
         break;
@@ -174,5 +204,26 @@ mixin WebAPIMixin {
     }
 
     return data;
+  }
+
+  Future<List<dynamic>> validateResListData(Response<dynamic> response) async {
+    if (response.data == null) {
+      throw APIException(
+          enumProperty: EnumAPIExceptions.apiResultEmpty,
+          message: "The response is empty from server");
+    }
+
+    if (response.data is! List) {
+      throw APIException(
+          enumProperty: EnumAPIExceptions.invalidResultType,
+          message: "Invalid result type from API response");
+    }
+
+    if (Navigator.of(AppConfig.navKey.currentState!.context)
+        .isCurrentRoute(ConnectionFailedScreen.routeName)) {
+      Navigator.pop(AppConfig.navKey.currentState!.context);
+    }
+
+    return response.data as List<dynamic>;
   }
 }

@@ -1,6 +1,21 @@
 import 'package:zipo_user/helpers/url_helpers.dart';
 
-String urlBase = UrlHelpers.baseURL;
+String get urlBase => UrlHelpers.baseURL;
+
+// Auth
+String get urlSendOtp => '${urlBase}auth/send-otp/';
+String get urlVerifyOtp => '${urlBase}auth/verify-otp/';
+String get urlCompleteProfile => '${urlBase}auth/complete-profile/';
+
+// Rides / Activity
+String get urlRides => '${urlBase}rides/';
+String urlRideDetails(int id) => '$urlRides$id/';
+
+// Wallet
+String get urlWallet => '${urlBase}wallet/';
+
+// Account / Profile
+String get urlAccountProfile => '${urlBase}account/profile/';
 
 //Register
 String urlRegistrationRequestOTP = "${urlBase}register/request-otp";
