@@ -32,18 +32,23 @@ class ConnectionFailedScreen extends StatefulWidget {
 
 class _ConnectionFailedScreenState extends State<ConnectionFailedScreen> {
   final ValueNotifier<bool> loadingNotifier = ValueNotifier(false);
+  StreamSubscription<InternetConnectionStatus>? _connectionSub;
 
   @override
   void initState() {
     super.initState();
-    InternetConnectionChecker.instance.onStatusChange.listen(
+    _connectionSub = InternetConnectionChecker.instance.onStatusChange.listen(
       (event) async {
         if (event == InternetConnectionStatus.connected) {
           if (widget.param.autoRetry) {
             if (widget.param.onRetry != null) {
               widget.param.onRetry!();
             }
-            await (widget.param.failedAPI ?? () {})() as Future;
+            if (widget.param.failedAPI != null) {
+              await Future.value(widget.param.failedAPI!());
+            } else if (mounted && Navigator.canPop(context)) {
+              Navigator.pop(context);
+            }
           }
         }
       },
@@ -52,7 +57,8 @@ class _ConnectionFailedScreenState extends State<ConnectionFailedScreen> {
 
   @override
   void dispose() {
-    InternetConnectionChecker.instance.dispose();
+    _connectionSub?.cancel();
+    loadingNotifier.dispose();
     super.dispose();
   }
 
@@ -77,7 +83,11 @@ class _ConnectionFailedScreenState extends State<ConnectionFailedScreen> {
                             if (widget.param.onRetry != null) {
                               widget.param.onRetry!();
                             }
-                            await (widget.param.failedAPI ?? () {})() as Future;
+                            if (widget.param.failedAPI != null) {
+                              await Future.value(widget.param.failedAPI!());
+                            } else if (mounted && Navigator.canPop(context)) {
+                              Navigator.pop(context);
+                            }
                           } else {
                             //delay to show loading indicator on retry if there is no connection
                             await Future.delayed(

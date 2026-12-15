@@ -154,7 +154,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                                   CustomTextField(
                                     padding: EdgeInsets.only(top: 18.h),
                                     label: 'Email',
-                                    hint: 'alex.morgan@email.com',
+                                    hint: 'Email address',
                                     controller: vm.emailController,
                                     kbType: TextInputType.emailAddress,
                                     validator: vm.validateEmail,

@@ -23,7 +23,7 @@ class UrlHelpers {
         return '/// add key for uat';
       case EnumBuildEnvironment.dg:
         return '/// add key for dg';
-      }
+    }
   }
 
   static String get baseUrlApi {
@@ -34,6 +34,6 @@ class UrlHelpers {
         return '/// add apiHead for uat';
       case EnumBuildEnvironment.dg:
         return '/// add apiHead for dg';
-      }
+    }
   }
 }

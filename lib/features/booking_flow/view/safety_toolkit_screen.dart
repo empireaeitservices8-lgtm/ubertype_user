@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/booking_flow/view_model/safety_toolkit_view_model.dart';
 import 'package:zipo_user/features/profile/view/trusted_contacts_screen.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class SafetyToolkitScreen extends StatefulWidget {
@@ -22,6 +23,9 @@ class _SafetyToolkitScreenState extends State<SafetyToolkitScreen> {
   void initState() {
     super.initState();
     _viewModel = SafetyToolkitViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchTrustedContactsSummary();
+    });
   }
 
   @override
@@ -30,7 +34,9 @@ class _SafetyToolkitScreenState extends State<SafetyToolkitScreen> {
     super.dispose();
   }
 
-  void _showEmergencyDialog() {
+  Future<void> _handleSos(SafetyToolkitViewModel vm) async {
+    final responseMsg = await vm.triggerSos(onError: (msg) => showToast(msg));
+    if (responseMsg == null || !mounted) return;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -44,7 +50,7 @@ class _SafetyToolkitScreenState extends State<SafetyToolkitScreen> {
           ),
         ),
         content: Text(
-          'Calling emergency services (112) and sharing your live trip location with your trusted contacts.',
+          responseMsg,
           style: TextStyle(
             color: AppColors().color767389,
             fontSize: 14.sp,
@@ -94,7 +100,7 @@ class _SafetyToolkitScreenState extends State<SafetyToolkitScreen> {
                         ),
                       ),
                       SizedBox(height: 16.h),
-                      _emergencySosCard(),
+                      _emergencySosCard(vm),
                       SizedBox(height: 20.h),
                       _safetyToolRow(
                         icon: Icons.ios_share_rounded,
@@ -105,15 +111,12 @@ class _SafetyToolkitScreenState extends State<SafetyToolkitScreen> {
                             ? 'Live trip sharing is active'
                             : 'Let family follow your ride live',
                         onTap: () {
-                          vm.toggleLiveShare();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                vm.isSharingLive
-                                    ? 'Live trip status shared with trusted contacts'
-                                    : 'Stopped sharing live trip status',
-                              ),
-                              backgroundColor: AppColors().color5B3DF5,
+                          vm.toggleLiveShare(
+                            onError: (msg) => showToast(msg),
+                            onSuccess: (active) => showToast(
+                              active
+                                  ? 'Live trip status shared with trusted contacts'
+                                  : 'Stopped sharing live trip status',
                             ),
                           );
                         },
@@ -135,12 +138,17 @@ class _SafetyToolkitScreenState extends State<SafetyToolkitScreen> {
                         iconBg: AppColors().colorECE8FF,
                         iconColor: AppColors().color5B3DF5,
                         title: 'Trusted contacts',
-                        subtitle: 'Auto-share trips with 2 people',
-                        onTap: () {
-                          Navigator.pushNamed(
+                        subtitle: vm.trustedContactsCount > 0
+                            ? 'Auto-share trips with ${vm.trustedContactsCount} ${vm.trustedContactsCount == 1 ? 'person' : 'people'}'
+                            : 'Add trusted contacts for trip alerts',
+                        onTap: () async {
+                          await Navigator.pushNamed(
                             context,
                             TrustedContactsScreen.routeName,
                           );
+                          if (mounted) {
+                            vm.fetchTrustedContactsSummary();
+                          }
                         },
                       ),
                       Divider(height: 1, color: AppColors().colorE5E3EE),
@@ -213,20 +221,15 @@ class _SafetyToolkitScreenState extends State<SafetyToolkitScreen> {
     );
   }
 
-  Widget _emergencySosCard() {
+  Widget _emergencySosCard(SafetyToolkitViewModel vm) {
     return Material(
       color: AppColors().colorFDE8E8,
       borderRadius: BorderRadius.circular(18.r),
       child: InkWell(
         borderRadius: BorderRadius.circular(18.r),
-        onLongPress: _showEmergencyDialog,
+        onLongPress: vm.isSendingSos ? null : () => _handleSos(vm),
         onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text('Press and hold SOS for emergency help'),
-              backgroundColor: AppColors().colorEA4335,
-            ),
-          );
+          showToast('Press and hold SOS for emergency help');
         },
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),

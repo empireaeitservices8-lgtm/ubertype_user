@@ -14,6 +14,7 @@ class ProfileSetupRepository {
     required String lastName,
     required String email,
     required bool acceptedTerms,
+    String fcmToken = '',
     Function(AppError msg)? onError,
     Function(CompleteProfileResponse value)? onSuccess,
   }) async {
@@ -26,6 +27,7 @@ class ProfileSetupRepository {
           'last_name': lastName,
           'email': email,
           'accepted_terms': acceptedTerms,
+          'fcm_token': fcmToken,
         },
       ),
       converter: (data) => CompleteProfileResponse.fromJson(data),

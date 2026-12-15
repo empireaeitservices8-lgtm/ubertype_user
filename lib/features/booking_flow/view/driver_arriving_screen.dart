@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
 import 'package:zipo_user/features/booking_flow/view/cancel_ride_screen.dart';
 import 'package:zipo_user/features/booking_flow/view/chat_screen.dart';
+import 'package:zipo_user/features/booking_flow/view/trip_complete_screen.dart';
 import 'package:zipo_user/features/booking_flow/view_model/driver_arriving_view_model.dart';
 import 'package:zipo_user/features/booking_flow/view/trip_in_progress_screen.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class DriverArrivingScreen extends StatefulWidget {
@@ -28,16 +31,39 @@ class _DriverArrivingScreenState extends State<DriverArrivingScreen>
     _viewModel = DriverArrivingViewModel();
     _arrivalController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 5),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) {
+      duration: const Duration(milliseconds: 2200),
+    )..repeat(reverse: true);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _startPolling();
+    });
+  }
+
+  void _startPolling() {
+    _viewModel.startPolling(
+      onStatusUpdate: (ride) {
+        if (!mounted) return;
+        if (ride.isCancelled) {
+          _viewModel.stopPolling();
+          BookingSession.instance.resetRide();
+          showToast('Ride was cancelled');
+          if (Navigator.canPop(context)) Navigator.pop(context);
+        } else if (ride.isCompleted) {
+          _viewModel.stopPolling();
+          Navigator.pushReplacementNamed(
+            context,
+            TripCompleteScreen.routeName,
+          );
+        } else if (ride.isInProgress) {
+          _viewModel.stopPolling();
           Navigator.pushReplacementNamed(
             context,
             TripInProgressScreen.routeName,
           );
         }
-      });
-    _arrivalController.forward();
+      },
+      onError: (msg) => showToast(msg),
+    );
   }
 
   @override
@@ -48,18 +74,14 @@ class _DriverArrivingScreenState extends State<DriverArrivingScreen>
   }
 
   Future<void> _openChat() async {
-    _arrivalController.stop();
     await Navigator.pushNamed(context, ChatScreen.routeName);
-    if (mounted && !_arrivalController.isCompleted) {
-      _arrivalController.forward();
-    }
   }
 
   Future<void> _openCancelRide() async {
-    _arrivalController.stop();
+    _viewModel.stopPolling();
     await Navigator.pushNamed(context, CancelRideScreen.routeName);
-    if (mounted && !_arrivalController.isCompleted) {
-      _arrivalController.forward();
+    if (mounted && BookingSession.instance.activeRideId != null) {
+      _startPolling();
     }
   }
 
@@ -201,24 +223,25 @@ class _DriverArrivingScreenState extends State<DriverArrivingScreen>
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 14.w,
-                      vertical: 6.h,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors().colorECE8FF,
-                      borderRadius: BorderRadius.circular(18.r),
-                    ),
-                    child: Text(
-                      vm.pinCode,
-                      style: TextStyle(
-                        color: AppColors().color5B3DF5,
-                        fontSize: 12.sp,
-                        fontWeight: FontWeight.w700,
+                  if (vm.pinCode.isNotEmpty)
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 14.w,
+                        vertical: 6.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors().colorECE8FF,
+                        borderRadius: BorderRadius.circular(18.r),
+                      ),
+                      child: Text(
+                        vm.pinCode,
+                        style: TextStyle(
+                          color: AppColors().color5B3DF5,
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
               SizedBox(height: 12.h),
@@ -366,40 +389,44 @@ class _DriverArrivingScreenState extends State<DriverArrivingScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  vm.driverName,
+                  vm.driverName.isNotEmpty ? vm.driverName : 'Driver assigned',
                   style: TextStyle(
                     color: AppColors().color14112B,
                     fontSize: 15.sp,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                SizedBox(height: 2.h),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.star_rounded,
-                      color: AppColors().colorF59E0B,
-                      size: 15.sp,
-                    ),
-                    SizedBox(width: 4.w),
-                    Text(
-                      vm.ratingAndTrips,
-                      style: TextStyle(
-                        color: AppColors().color14112B,
-                        fontSize: 12.sp,
-                        fontWeight: FontWeight.w600,
+                if (vm.ratingAndTrips.isNotEmpty) ...[
+                  SizedBox(height: 2.h),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.star_rounded,
+                        color: AppColors().colorF59E0B,
+                        size: 15.sp,
                       ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 2.h),
-                Text(
-                  vm.vehicleInfo,
-                  style: TextStyle(
-                    color: AppColors().color767389,
-                    fontSize: 12.sp,
+                      SizedBox(width: 4.w),
+                      Text(
+                        vm.ratingAndTrips,
+                        style: TextStyle(
+                          color: AppColors().color14112B,
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                ],
+                if (vm.vehicleInfo.isNotEmpty) ...[
+                  SizedBox(height: 2.h),
+                  Text(
+                    vm.vehicleInfo,
+                    style: TextStyle(
+                      color: AppColors().color767389,
+                      fontSize: 12.sp,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

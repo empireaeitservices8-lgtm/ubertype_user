@@ -1,11 +1,18 @@
-import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_models.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
+import 'package:zipo_user/features/booking_flow/view/cancel_ride_screen.dart';
 import 'package:zipo_user/features/booking_flow/view/driver_arriving_screen.dart';
+import 'package:zipo_user/features/booking_flow/view/trip_complete_screen.dart';
+import 'package:zipo_user/features/booking_flow/view/trip_in_progress_screen.dart';
 import 'package:zipo_user/features/booking_flow/view_model/finding_driver_view_model.dart';
+import 'package:zipo_user/features/booking_flow/widgets/ride_vehicle_icon.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class FindingDriverScreen extends StatefulWidget {
@@ -22,7 +29,6 @@ class _FindingDriverScreenState extends State<FindingDriverScreen>
   late final FindingDriverViewModel _viewModel;
   late final AnimationController _radarController;
   late final AnimationController _progressController;
-  Timer? _driverFoundTimer;
 
   @override
   void initState() {
@@ -36,28 +42,56 @@ class _FindingDriverScreenState extends State<FindingDriverScreen>
 
     _progressController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3500),
-    )..forward();
+      duration: const Duration(milliseconds: 2200),
+    )..repeat(reverse: true);
 
-    _driverFoundTimer = Timer(const Duration(milliseconds: 3500), () {
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, DriverArrivingScreen.routeName);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _startPolling();
     });
+  }
+
+  void _startPolling() {
+    _viewModel.startPolling(
+      onDriverAssigned: (ride) {
+        if (!mounted) return;
+        if (ride.isCompleted) {
+          Navigator.pushReplacementNamed(
+            context,
+            TripCompleteScreen.routeName,
+          );
+        } else if (ride.isInProgress) {
+          Navigator.pushReplacementNamed(
+            context,
+            TripInProgressScreen.routeName,
+          );
+        } else {
+          Navigator.pushReplacementNamed(
+            context,
+            DriverArrivingScreen.routeName,
+          );
+        }
+      },
+      onCancelled: () {
+        if (!mounted) return;
+        showToast('Ride was cancelled');
+        if (Navigator.canPop(context)) Navigator.pop(context);
+      },
+    );
   }
 
   @override
   void dispose() {
-    _driverFoundTimer?.cancel();
     _radarController.dispose();
     _progressController.dispose();
     _viewModel.dispose();
     super.dispose();
   }
 
-  void _cancelRequest() {
-    _driverFoundTimer?.cancel();
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
+  Future<void> _cancelRequest() async {
+    _viewModel.stopPolling();
+    await Navigator.pushNamed(context, CancelRideScreen.routeName);
+    if (mounted && BookingSession.instance.activeRideId != null) {
+      _startPolling();
     }
   }
 
@@ -75,7 +109,7 @@ class _FindingDriverScreenState extends State<FindingDriverScreen>
                 children: [
                   Expanded(
                     flex: 6,
-                    child: _mapRadarSection(context),
+                    child: _mapRadarSection(context, vm),
                   ),
                   _bottomSheet(vm),
                 ],
@@ -87,14 +121,19 @@ class _FindingDriverScreenState extends State<FindingDriverScreen>
     );
   }
 
-  Widget _mapRadarSection(BuildContext context) {
+  Widget _mapRadarSection(BuildContext context, FindingDriverViewModel vm) {
+    final session = BookingSession.instance;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
           bottom: -24.h,
           child: CustomPaint(
-            painter: _FindingDriverMapPainter(),
+            painter: _FindingDriverMapPainter(
+              nearbyDrivers: vm.nearbyDrivers,
+              pickupLat: double.tryParse(session.pickupLat),
+              pickupLng: double.tryParse(session.pickupLng),
+            ),
           ),
         ),
         // Animated radar rings in center
@@ -247,7 +286,7 @@ class _FindingDriverScreenState extends State<FindingDriverScreen>
               ),
               SizedBox(height: 6.h),
               Text(
-                'Connecting you to nearby drivers',
+                vm.statusLabel,
                 style: TextStyle(
                   color: AppColors().color767389,
                   fontSize: 13.sp,
@@ -278,7 +317,11 @@ class _FindingDriverScreenState extends State<FindingDriverScreen>
                   ),
                 ),
               ),
-              SizedBox(height: 20.h),
+              SizedBox(height: 16.h),
+              if (vm.nearbyDrivers.isNotEmpty) ...[
+                _nearbyDriversList(vm),
+                SizedBox(height: 14.h),
+              ],
               // Ride summary card
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
@@ -288,7 +331,12 @@ class _FindingDriverScreenState extends State<FindingDriverScreen>
                 ),
                 child: Row(
                   children: [
-                    _carSilhouette(),
+                    RideVehicleIcon(
+                      categoryName: vm.rideName,
+                      width: 54.w,
+                      height: 42.h,
+                      isSelected: true,
+                    ),
                     SizedBox(width: 14.w),
                     Expanded(
                       child: Column(
@@ -354,66 +402,83 @@ class _FindingDriverScreenState extends State<FindingDriverScreen>
     );
   }
 
-  Widget _carSilhouette() {
+  Widget _nearbyDriversList(FindingDriverViewModel vm) {
     return SizedBox(
-      width: 48.w,
-      height: 32.h,
-      child: Stack(
-        alignment: Alignment.bottomCenter,
-        children: [
-          Positioned(
-            top: 3.h,
-            child: Container(
-              width: 26.w,
-              height: 11.h,
-              decoration: BoxDecoration(
-                color: AppColors().color8C6BFF,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(6.r)),
-              ),
+      height: 54.h,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: vm.nearbyDrivers.length,
+        separatorBuilder: (_, __) => SizedBox(width: 10.w),
+        itemBuilder: (context, index) {
+          final driver = vm.nearbyDrivers[index];
+          final subtitle = [
+            if (driver.vehicle.isNotEmpty) driver.vehicle,
+            '${driver.etaMinutes} min',
+          ].join(' · ');
+
+          return Container(
+            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+            decoration: BoxDecoration(
+              color: AppColors().colorECE8FF.withValues(alpha: 0.65),
+              borderRadius: BorderRadius.circular(14.r),
             ),
-          ),
-          Positioned(
-            bottom: 4.h,
-            child: Container(
-              width: 44.w,
-              height: 13.h,
-              decoration: BoxDecoration(
-                color: AppColors().color5B3DF5,
-                borderRadius: BorderRadius.circular(6.r),
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircleAvatar(
+                  radius: 14.r,
+                  backgroundColor: AppColors().color5B3DF5,
+                  child: Text(
+                    driver.name.isNotEmpty ? driver.name[0].toUpperCase() : 'D',
+                    style: TextStyle(
+                      color: AppColors().colorWhite,
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                SizedBox(width: 8.w),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      driver.name,
+                      style: TextStyle(
+                        color: AppColors().color14112B,
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: AppColors().color767389,
+                        fontSize: 11.sp,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ),
-          Positioned(
-            bottom: 0,
-            left: 8.w,
-            child: Container(
-              width: 9.r,
-              height: 9.r,
-              decoration: BoxDecoration(
-                color: AppColors().color14112B,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 0,
-            right: 8.w,
-            child: Container(
-              width: 9.r,
-              height: 9.r,
-              decoration: BoxDecoration(
-                color: AppColors().color14112B,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 }
 
 class _FindingDriverMapPainter extends CustomPainter {
+  final List<NearbyDriverModel> nearbyDrivers;
+  final double? pickupLat;
+  final double? pickupLng;
+
+  const _FindingDriverMapPainter({
+    this.nearbyDrivers = const [],
+    this.pickupLat,
+    this.pickupLng,
+  });
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -463,10 +528,41 @@ class _FindingDriverMapPainter extends CustomPainter {
       roadPaint..strokeWidth = 10,
     );
 
-    _drawCar(canvas, Offset(w * 0.24, h * 0.32), 0.48);
-    _drawCar(canvas, Offset(w * 0.75, h * 0.38), -0.60);
-    _drawCar(canvas, Offset(w * 0.27, h * 0.68), 0.15);
-    _drawCar(canvas, Offset(w * 0.78, h * 0.65), 1.45);
+    for (int i = 0; i < nearbyDrivers.length; i++) {
+      final driver = nearbyDrivers[i];
+      final pos = _positionForDriver(driver, i, nearbyDrivers.length, w, h);
+      final angle = math.atan2(pos.dy - h * 0.5, pos.dx - w * 0.5) + math.pi / 2;
+      _drawCar(canvas, pos, angle);
+    }
+  }
+
+  Offset _positionForDriver(
+    NearbyDriverModel driver,
+    int index,
+    int total,
+    double w,
+    double h,
+  ) {
+    final dLat = driver.latValue;
+    final dLng = driver.lngValue;
+    if (dLat != null &&
+        dLng != null &&
+        pickupLat != null &&
+        pickupLng != null &&
+        ((dLat - pickupLat!).abs() > 0.00001 ||
+            (dLng - pickupLng!).abs() > 0.00001)) {
+      // Map ~0.02 degrees (~2 km) across half the radar area.
+      final dxNorm = ((dLng - pickupLng!) / 0.02).clamp(-0.36, 0.36);
+      final dyNorm = (-(dLat - pickupLat!) / 0.02).clamp(-0.32, 0.32);
+      return Offset(w * (0.5 + dxNorm), h * (0.5 + dyNorm));
+    }
+
+    final angle = (2 * math.pi * index / math.max(total, 1)) - math.pi / 4;
+    final radius = math.min(w, h) * 0.28;
+    return Offset(
+      w * 0.5 + math.cos(angle) * radius,
+      h * 0.5 + math.sin(angle) * radius,
+    );
   }
 
   void _drawCar(Canvas canvas, Offset pos, double angle) {
@@ -491,5 +587,9 @@ class _FindingDriverMapPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _FindingDriverMapPainter oldDelegate) {
+    return oldDelegate.nearbyDrivers != nearbyDrivers ||
+        oldDelegate.pickupLat != pickupLat ||
+        oldDelegate.pickupLng != pickupLng;
+  }
 }

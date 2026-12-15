@@ -7,15 +7,49 @@ String get urlSendOtp => '${urlBase}auth/send-otp/';
 String get urlVerifyOtp => '${urlBase}auth/verify-otp/';
 String get urlCompleteProfile => '${urlBase}auth/complete-profile/';
 
-// Rides / Activity
+// Rides / Activity / Booking Flow
 String get urlRides => '${urlBase}rides/';
+String get urlRidesEstimate => '${urlBase}rides/estimate/';
 String urlRideDetails(int id) => '$urlRides$id/';
+String urlRideCancel(int id) => '$urlRides$id/cancel/';
+String urlRideMessages(int id) => '$urlRides$id/messages/';
+String urlRideTip(int id) => '$urlRides$id/tip/';
+String urlRideReceipt(int id) => '$urlRides$id/receipt/';
+String urlRideRate(int id) => '$urlRides$id/rate/';
 
-// Wallet
+// Places & Drivers
+String get urlPlacesSearch => '${urlBase}places/search/';
+String get urlDriversNearby => '${urlBase}drivers/nearby/';
+
+// Wallet & Payment Methods
 String get urlWallet => '${urlBase}wallet/';
+String get urlPaymentMethods => '${urlBase}payment-methods/';
 
 // Account / Profile
 String get urlAccountProfile => '${urlBase}account/profile/';
+String get urlAccountSettings => '${urlBase}account/settings/';
+String get urlAccountReferral => '${urlBase}account/referral/';
+String get urlZipoOne => '${urlBase}account/zipo-one/';
+String get urlZipoOneJoin => '${urlBase}account/zipo-one/join/';
+String get urlZipoOneCancel => '${urlBase}account/zipo-one/cancel/';
+
+// Saved Places & Notifications
+String get urlSavedPlaces => '${urlBase}saved-places/';
+String get urlNotifications => '${urlBase}notifications/';
+
+// Safety
+String get urlSafetyContacts => '${urlBase}safety/contacts/';
+String urlSafetyContactDelete(int id) => '$urlSafetyContacts$id/';
+String get urlSafetyAutoShare => '${urlBase}safety/auto-share/';
+String get urlSafetySos => '${urlBase}safety/sos/';
+
+// Help
+String get urlHelp => '${urlBase}help/';
+String get urlHelpTickets => '${urlBase}help/tickets/';
+
+// Offers
+String get urlOffers => '${urlBase}offers/';
+String get urlOffersValidate => '${urlBase}offers/validate/';
 
 //Register
 String urlRegistrationRequestOTP = "${urlBase}register/request-otp";

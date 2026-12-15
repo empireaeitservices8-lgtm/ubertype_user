@@ -212,7 +212,7 @@ class _SplashScreenState extends State<SplashScreen>
                       child: SlideTransition(
                         position: _titleSlide,
                         child: Text(
-                          'Zipo',
+                          'XLIV GO',
                           style: TextStyle(
                             color: AppColors().colorWhite,
                             fontSize: 40.sp,
@@ -303,7 +303,7 @@ class _SplashScreenState extends State<SplashScreen>
         ),
         alignment: Alignment.center,
         child: Text(
-          'Z',
+          'X',
           style: TextStyle(
             color: AppColors().colorWhite,
             fontSize: 52.sp,

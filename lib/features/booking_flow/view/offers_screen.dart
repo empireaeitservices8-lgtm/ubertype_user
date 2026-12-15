@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/booking_flow/view_model/offers_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class OffersScreen extends StatefulWidget {
@@ -21,6 +22,9 @@ class _OffersScreenState extends State<OffersScreen> {
   void initState() {
     super.initState();
     _viewModel = OffersViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchOffers(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -29,14 +33,19 @@ class _OffersScreenState extends State<OffersScreen> {
     super.dispose();
   }
 
-  void _handleApply(OffersViewModel vm, String code) {
-    if (vm.applyCode(code)) {
-      FocusScope.of(context).unfocus();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Promo code ${vm.appliedCode} applied'),
-          backgroundColor: AppColors().color10B981,
-        ),
+  Future<void> _handleApply(OffersViewModel vm, String code) async {
+    FocusScope.of(context).unfocus();
+    final arg = ModalRoute.of(context)?.settings.arguments;
+    final fare = arg is String && arg.trim().isNotEmpty ? arg.trim() : '240.00';
+
+    final result = await vm.applyCode(
+      code,
+      fare: fare,
+      onError: (msg) => showToast(msg),
+    );
+    if (result != null && mounted) {
+      showToast(
+        'Promo code ${vm.appliedCode} applied · Saved ₹${result.discountAmount}',
       );
       if (Navigator.canPop(context)) {
         Navigator.pop(context, vm.appliedCode);
@@ -55,34 +64,63 @@ class _OffersScreenState extends State<OffersScreen> {
           body: SafeArea(
             child: Consumer<OffersViewModel>(
               builder: (context, vm, _) {
-                return SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  padding: EdgeInsets.symmetric(horizontal: 20.w),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(height: 14.h),
-                      _topBar(context),
-                      SizedBox(height: 22.h),
-                      _promoInputBar(vm),
-                      SizedBox(height: 26.h),
-                      Text(
-                        'Available for you',
-                        style: TextStyle(
-                          color: AppColors().color14112B,
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.w700,
+                return RefreshIndicator(
+                  color: AppColors().color5B3DF5,
+                  onRefresh: () =>
+                      vm.fetchOffers(onError: (msg) => showToast(msg)),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: ClampingScrollPhysics(),
+                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 20.w),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(height: 14.h),
+                        _topBar(context),
+                        if (vm.isLoading || vm.isApplying) ...[
+                          SizedBox(height: 12.h),
+                          LinearProgressIndicator(
+                            color: AppColors().color5B3DF5,
+                            backgroundColor: AppColors().colorECE8FF,
+                            minHeight: 3,
+                          ),
+                        ],
+                        SizedBox(height: 22.h),
+                        _promoInputBar(vm),
+                        SizedBox(height: 26.h),
+                        Text(
+                          'Available for you',
+                          style: TextStyle(
+                            color: AppColors().color14112B,
+                            fontSize: 16.sp,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 16.h),
-                      ...vm.offers.map(
-                        (offer) => Padding(
-                          padding: EdgeInsets.only(bottom: 16.h),
-                          child: _couponCard(vm, offer),
-                        ),
-                      ),
-                      SizedBox(height: 16.h),
-                    ],
+                        SizedBox(height: 16.h),
+                        if (!vm.isLoading && vm.offers.isEmpty)
+                          Padding(
+                            padding: EdgeInsets.symmetric(vertical: 48.h),
+                            child: Center(
+                              child: Text(
+                                vm.errorMessage ?? 'No offers available',
+                                style: TextStyle(
+                                  color: AppColors().color767389,
+                                  fontSize: 14.sp,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          ...vm.offers.map(
+                            (offer) => Padding(
+                              padding: EdgeInsets.only(bottom: 16.h),
+                              child: _couponCard(vm, offer),
+                            ),
+                          ),
+                        SizedBox(height: 16.h),
+                      ],
+                    ),
                   ),
                 );
               },
@@ -182,7 +220,9 @@ class _OffersScreenState extends State<OffersScreen> {
           SizedBox(
             height: 40.h,
             child: ElevatedButton(
-              onPressed: () => _handleApply(vm, vm.promoController.text),
+              onPressed: vm.isApplying
+                  ? null
+                  : () => _handleApply(vm, vm.promoController.text),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors().color5B3DF5,
                 elevation: 0,
@@ -311,7 +351,9 @@ class _OffersScreenState extends State<OffersScreen> {
                 flex: 3,
                 child: Center(
                   child: GestureDetector(
-                    onTap: () => _handleApply(vm, offer.code),
+                    onTap: vm.isApplying
+                        ? null
+                        : () => _handleApply(vm, offer.code),
                     behavior: HitTestBehavior.opaque,
                     child: Padding(
                       padding: EdgeInsets.symmetric(vertical: 10.h),

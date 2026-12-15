@@ -1,81 +1,127 @@
 import 'package:flutter/material.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
+import 'package:zipo_user/features/wallet_Screen/repository/wallet_repository.dart';
 import 'package:zipo_user/providers/view_model.dart';
 
 class PaymentOptionItem {
   final String title;
   final String subtitle;
   final IconData icon;
+  final String methodType;
 
   const PaymentOptionItem({
     required this.title,
     required this.subtitle,
     required this.icon,
+    this.methodType = 'cash',
   });
 }
 
 class PaymentViewModel extends ViewModel {
-  int _selectedIndex = 1; // Visa •••• 4821 selected by default
+  final WalletRepository _walletRepository;
+
+  PaymentViewModel({WalletRepository? walletRepository})
+      : _walletRepository = walletRepository ?? WalletRepository();
+
+  int _selectedIndex = 0;
   int get selectedIndex => _selectedIndex;
 
-  String? _appliedPromoCode;
+  String? _appliedPromoCode = BookingSession.instance.promoCode;
   String? get appliedPromoCode => _appliedPromoCode;
 
-  final int baseFare = 180;
+  int baseFare = 0;
+  int _discountAmount = 0;
 
-  final List<PaymentOptionItem> options = const [
-    PaymentOptionItem(
-      title: 'Cash',
-      subtitle: 'Pay your driver directly',
-      icon: Icons.account_balance_wallet_outlined,
-    ),
-    PaymentOptionItem(
-      title: 'Visa •••• 4821',
-      subtitle: 'Expires 08/28',
-      icon: Icons.credit_card_outlined,
-    ),
-    PaymentOptionItem(
-      title: 'UPI',
-      subtitle: 'alex@upi',
-      icon: Icons.phone_android_rounded,
-    ),
-    PaymentOptionItem(
-      title: 'Zipo Cash',
-      subtitle: 'Balance ₹1,250',
-      icon: Icons.card_giftcard_outlined,
-    ),
-  ];
+  List<PaymentOptionItem> _options = [];
 
-  PaymentOptionItem get selectedOption => options[_selectedIndex];
+  List<PaymentOptionItem> get options => List.unmodifiable(_options);
 
-  int get discountAmount {
-    switch (_appliedPromoCode) {
-      case 'ZIPO30':
-        return 54;
-      case 'PREMFREE':
-        return baseFare;
-      case 'AIR50':
-        return 50;
-      case null:
-        return 0;
-      default:
-        return 30;
+  PaymentOptionItem? get selectedOption => _options.isNotEmpty
+      ? _options[_selectedIndex.clamp(0, _options.length - 1)]
+      : null;
+
+  int get discountAmount => _discountAmount;
+
+  int get totalFare => (baseFare - _discountAmount).clamp(0, baseFare);
+
+  Future<void> fetchPaymentOptions({ValueChanged<String>? onError}) async {
+    isLoading = true;
+    final parsedFare = double.tryParse(
+          BookingSession.instance.estimatedFare.replaceAll(RegExp(r'[^0-9.]'), ''),
+        ) ??
+        0;
+    baseFare = parsedFare.round();
+
+    bool errorHandled = false;
+    try {
+      await _walletRepository.getWallet(
+        onSuccess: (walletRes) {
+          final loaded = <PaymentOptionItem>[
+            const PaymentOptionItem(
+              title: 'Cash',
+              subtitle: 'Pay your driver directly',
+              icon: Icons.account_balance_wallet_outlined,
+              methodType: 'cash',
+            ),
+            PaymentOptionItem(
+              title: 'XLIV GO Cash',
+              subtitle:
+                  'Balance ₹${walletRes.wallet.balance.toStringAsFixed(2)}',
+              icon: Icons.card_giftcard_outlined,
+              methodType: 'wallet',
+            ),
+            ...walletRes.paymentMethods.map(
+              (m) => PaymentOptionItem(
+                title: m.displayLabel,
+                subtitle: m.subtitle,
+                icon: m.isCard
+                    ? Icons.credit_card_outlined
+                    : Icons.phone_android_rounded,
+                methodType: m.methodType.toLowerCase(),
+              ),
+            ),
+          ];
+          _options = loaded;
+          if (_selectedIndex >= _options.length) _selectedIndex = 0;
+          notifyListeners();
+        },
+        onError: (err) {
+          errorHandled = true;
+          final msg = err.message.trim().isNotEmpty
+              ? err.message.trim()
+              : 'Failed to load payment methods.';
+          onError?.call(msg);
+        },
+      );
+    } catch (_) {
+      if (!errorHandled) {
+        onError?.call('Failed to load payment methods.');
+      }
+    } finally {
+      isLoading = false;
     }
   }
 
-  int get totalFare => (baseFare - discountAmount).clamp(0, baseFare);
-
   void selectPayment(int index) {
+    if (index < 0 || index >= _options.length) return;
     _selectedIndex = index;
+    BookingSession.instance
+      ..paymentMethodType = _options[index].methodType
+      ..paymentMethodLabel = _options[index].title;
     notifyListeners();
   }
 
-  void setAppliedPromo(String? code) {
+  void setAppliedPromo(String? code, {int discount = 0}) {
     _appliedPromoCode = code;
+    _discountAmount = discount;
+    BookingSession.instance.promoCode = code;
     notifyListeners();
   }
 
   void removePromo() {
     _appliedPromoCode = null;
+    _discountAmount = 0;
+    BookingSession.instance.promoCode = null;
     notifyListeners();
   }
 }

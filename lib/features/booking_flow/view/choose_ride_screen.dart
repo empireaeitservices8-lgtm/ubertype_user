@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
+import 'package:zipo_user/features/booking_flow/view/finding_driver_screen.dart';
 import 'package:zipo_user/features/booking_flow/view_model/choose_ride_view_model.dart';
 import 'package:zipo_user/features/booking_flow/view/offers_screen.dart';
 import 'package:zipo_user/features/booking_flow/view/payment_screen.dart';
-import 'package:zipo_user/features/booking_flow/view/schedule_ride_screen.dart';
+import 'package:zipo_user/features/booking_flow/widgets/ride_vehicle_icon.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class ChooseRideScreen extends StatefulWidget {
@@ -24,6 +26,19 @@ class _ChooseRideScreenState extends State<ChooseRideScreen> {
   void initState() {
     super.initState();
     _viewModel = ChooseRideViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchEstimates(onError: (msg) => showToast(msg));
+    });
+  }
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _viewModel.fetchEstimates(onError: (msg) => showToast(msg));
+      }
+    });
   }
 
   @override
@@ -46,7 +61,7 @@ class _ChooseRideScreenState extends State<ChooseRideScreen> {
                 children: [
                   Expanded(
                     flex: 4,
-                    child: _routeMapArea(context),
+                    child: _routeMapArea(context, vm),
                   ),
                   Expanded(
                     flex: 6,
@@ -61,7 +76,7 @@ class _ChooseRideScreenState extends State<ChooseRideScreen> {
     );
   }
 
-  Widget _routeMapArea(BuildContext context) {
+  Widget _routeMapArea(BuildContext context, ChooseRideViewModel vm) {
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -109,31 +124,32 @@ class _ChooseRideScreenState extends State<ChooseRideScreen> {
           ),
         ),
         // Floating ETA badge along route
-        Align(
-          alignment: const Alignment(-0.22, 0.34),
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
-            decoration: BoxDecoration(
-              color: AppColors().colorWhite,
-              borderRadius: BorderRadius.circular(18.r),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors().color14112B.withValues(alpha: 0.1),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
+        if (vm.etaLabel.isNotEmpty)
+          Align(
+            alignment: const Alignment(-0.22, 0.34),
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
+              decoration: BoxDecoration(
+                color: AppColors().colorWhite,
+                borderRadius: BorderRadius.circular(18.r),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors().color14112B.withValues(alpha: 0.1),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Text(
+                vm.etaLabel,
+                style: TextStyle(
+                  color: AppColors().color14112B,
+                  fontSize: 12.sp,
+                  fontWeight: FontWeight.w700,
                 ),
-              ],
-            ),
-            child: Text(
-              '12 min',
-              style: TextStyle(
-                color: AppColors().color14112B,
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w700,
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -179,32 +195,74 @@ class _ChooseRideScreenState extends State<ChooseRideScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Text(
-                    '5.8 km · 12 min',
-                    style: TextStyle(
-                      color: AppColors().color767389,
-                      fontSize: 12.sp,
-                      fontWeight: FontWeight.w500,
+                  SizedBox(width: 10.w),
+                  Flexible(
+                    child: Text(
+                      vm.tripSummary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors().color767389,
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
               ),
               SizedBox(height: 14.h),
               Expanded(
-                child: ListView.separated(
-                  physics: const ClampingScrollPhysics(),
-                  itemCount: vm.rides.length,
-                  separatorBuilder: (_, __) => SizedBox(height: 10.h),
-                  itemBuilder: (context, index) {
-                    final ride = vm.rides[index];
-                    final isSelected = vm.selectedIndex == index;
-                    return _rideCard(
-                      ride: ride,
-                      isSelected: isSelected,
-                      onTap: () => vm.selectRide(index),
-                    );
-                  },
-                ),
+                child: vm.isLoading && vm.rides.isEmpty
+                    ? Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors().color5B3DF5,
+                        ),
+                      )
+                    : vm.rides.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  vm.errorMessage ??
+                                      'No rides available right now',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: AppColors().color767389,
+                                    fontSize: 14.sp,
+                                  ),
+                                ),
+                                SizedBox(height: 10.h),
+                                TextButton(
+                                  onPressed: () => vm.fetchEstimates(
+                                    onError: (msg) => showToast(msg),
+                                  ),
+                                  child: Text(
+                                    'Retry',
+                                    style: TextStyle(
+                                      color: AppColors().color5B3DF5,
+                                      fontSize: 14.sp,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : ListView.separated(
+                            physics: const ClampingScrollPhysics(),
+                            itemCount: vm.rides.length,
+                            separatorBuilder: (_, __) => SizedBox(height: 10.h),
+                            itemBuilder: (context, index) {
+                              final ride = vm.rides[index];
+                              final isSelected = vm.selectedIndex == index;
+                              return _rideCard(
+                                ride: ride,
+                                isSelected: isSelected,
+                                onTap: () => vm.selectRide(index),
+                              );
+                            },
+                          ),
               ),
               SizedBox(height: 12.h),
               _paymentPromoBar(vm),
@@ -241,7 +299,10 @@ class _ChooseRideScreenState extends State<ChooseRideScreen> {
         ),
         child: Row(
           children: [
-            _carSilhouette(isSelected: isSelected),
+            RideVehicleIcon(
+              categoryName: ride.name,
+              isSelected: isSelected,
+            ),
             SizedBox(width: 14.w),
             Expanded(
               child: Column(
@@ -266,78 +327,30 @@ class _ChooseRideScreenState extends State<ChooseRideScreen> {
                 ],
               ),
             ),
-            Text(
-              ride.price,
-              style: TextStyle(
-                color: AppColors().color14112B,
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w700,
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  ride.price,
+                  style: TextStyle(
+                    color: AppColors().color14112B,
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (ride.hasDiscount)
+                  Text(
+                    ride.baseFare,
+                    style: TextStyle(
+                      color: AppColors().color767389,
+                      fontSize: 11.sp,
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
+              ],
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _carSilhouette({required bool isSelected}) {
-    final bodyColor =
-        isSelected ? AppColors().color5B3DF5 : AppColors().colorBCBCBC;
-    final roofColor =
-        isSelected ? AppColors().color8C6BFF : AppColors().colorD4D4D4;
-    return SizedBox(
-      width: 48.w,
-      height: 34.h,
-      child: Stack(
-        alignment: Alignment.bottomCenter,
-        children: [
-          Positioned(
-            top: 4.h,
-            child: Container(
-              width: 26.w,
-              height: 12.h,
-              decoration: BoxDecoration(
-                color: roofColor,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(6.r)),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 4.h,
-            child: Container(
-              width: 44.w,
-              height: 14.h,
-              decoration: BoxDecoration(
-                color: bodyColor,
-                borderRadius: BorderRadius.circular(6.r),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 0,
-            left: 8.w,
-            child: Container(
-              width: 9.r,
-              height: 9.r,
-              decoration: BoxDecoration(
-                color: AppColors().color14112B,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 0,
-            right: 8.w,
-            child: Container(
-              width: 9.r,
-              height: 9.r,
-              decoration: BoxDecoration(
-                color: AppColors().color14112B,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -378,14 +391,22 @@ class _ChooseRideScreenState extends State<ChooseRideScreen> {
           ),
           const Spacer(),
           GestureDetector(
-            onTap: () {
-              Navigator.pushNamed(context, OffersScreen.routeName);
+            onTap: () async {
+              final fare = vm.selectedRide?.rawPrice ?? '240.00';
+              final applied = await Navigator.pushNamed(
+                context,
+                OffersScreen.routeName,
+                arguments: fare,
+              );
+              if (applied is String && applied.trim().isNotEmpty && mounted) {
+                vm.setPromoCode(applied, onError: (msg) => showToast(msg));
+              }
             },
             behavior: HitTestBehavior.opaque,
             child: Row(
               children: [
                 Text(
-                  'Promo',
+                  vm.promoCode ?? 'Promo',
                   style: TextStyle(
                     color: AppColors().color5B3DF5,
                     fontSize: 13.sp,
@@ -428,18 +449,41 @@ class _ChooseRideScreenState extends State<ChooseRideScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(27.r),
-            onTap: () {
-              Navigator.pushNamed(context, ScheduleRideScreen.routeName);
-            },
+            onTap: (vm.isBooking || vm.selectedRide == null)
+                ? null
+                : () async {
+                    final booked = await vm.bookSelectedRide(
+                      onError: (msg) => showToast(msg),
+                    );
+                    if (booked != null && context.mounted) {
+                      Navigator.pushNamed(
+                        context,
+                        FindingDriverScreen.routeName,
+                      );
+                    }
+                  },
             child: Center(
-              child: Text(
-                'Choose ${vm.selectedRide.name}',
-                style: TextStyle(
-                  color: AppColors().colorWhite,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: vm.isBooking
+                  ? SizedBox(
+                      width: 22.r,
+                      height: 22.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors().colorWhite,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      vm.selectedRide != null
+                          ? 'Choose ${vm.selectedRide!.name}'
+                          : 'Choose ride',
+                      style: TextStyle(
+                        color: AppColors().colorWhite,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
         ),

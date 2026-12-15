@@ -6,6 +6,7 @@ import 'package:zipo_user/features/otpVerify_Screen/model/verify_otp_response.da
 import 'package:zipo_user/features/otpVerify_Screen/repository/otp_verify_repository.dart';
 import 'package:zipo_user/helpers/sp_helper.dart';
 import 'package:zipo_user/providers/view_model.dart';
+import 'package:zipo_user/services/fcm_service.dart';
 import 'package:zipo_user/utils/sp_keys.dart' as sp_keys;
 
 class OtpVerifyViewModel extends ViewModel {
@@ -118,11 +119,14 @@ class OtpVerifyViewModel extends ViewModel {
     isLoading = true;
     bool errorHandled = false;
     try {
+      final resolvedFcmToken = fcmToken.trim().isNotEmpty
+          ? fcmToken.trim()
+          : await FcmService.instance.getToken();
       VerifyOtpResponse? result;
       await _repository.verifyOtp(
         phoneNumber: phoneNumber,
         otpCode: otpCode,
-        fcmToken: fcmToken,
+        fcmToken: resolvedFcmToken,
         onSuccess: (value) {
           result = value;
         },

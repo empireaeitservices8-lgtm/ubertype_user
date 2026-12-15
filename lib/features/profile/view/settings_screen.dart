@@ -4,6 +4,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/login_Screen/view/login_screen.dart';
 import 'package:zipo_user/features/profile/view_model/settings_view_model.dart';
+import 'package:zipo_user/helpers/sp_helper.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -22,6 +24,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _viewModel = SettingsViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchSettings(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -75,8 +80,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           )
                         : null,
                     onTap: () {
-                      vm.setLanguage(lang);
                       Navigator.pop(ctx);
+                      vm.setLanguage(
+                        lang,
+                        onError: (msg) => showToast(msg),
+                        onSuccess: () => showToast('Language updated to $lang'),
+                      );
                     },
                   );
                 }),
@@ -102,7 +111,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         content: Text(
-          'Are you sure you want to log out of your Zipo account?',
+          'Are you sure you want to log out of your XLIV GO account?',
           style: TextStyle(
             color: AppColors().color767389,
             fontSize: 14.sp,
@@ -120,8 +129,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
+              await SpHelper.clearAll();
+              if (!mounted) return;
               Navigator.pushNamedAndRemoveUntil(
                 context,
                 LoginScreen.routeName,
@@ -168,6 +179,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               children: [
                                 SizedBox(height: 32.h),
                                 _topBar(context),
+                                if (vm.isLoading || vm.isUpdating) ...[
+                                  SizedBox(height: 12.h),
+                                  LinearProgressIndicator(
+                                    color: AppColors().color5B3DF5,
+                                    backgroundColor: AppColors().colorECE8FF,
+                                    minHeight: 3,
+                                  ),
+                                ],
                                 SizedBox(height: 24.h),
                                 _sectionLabel('Preferences'),
                                 SizedBox(height: 10.h),
@@ -182,7 +201,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 SizedBox(height: 24.h),
                                 Center(
                                   child: Text(
-                                    'Zipo v2.4.0',
+                                    'XLIV GO v2.4.0',
                                     style: TextStyle(
                                       color: AppColors().color767389.withValues(
                                         alpha: 0.7,
@@ -271,19 +290,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.notifications_none_rounded,
             title: 'Push notifications',
             value: vm.pushNotifications,
-            onChanged: vm.togglePushNotifications,
+            onChanged: (v) =>
+                vm.togglePushNotifications(v, onError: (msg) => showToast(msg)),
           ),
           _toggleRow(
             icon: Icons.visibility_outlined,
             title: 'Dark mode',
             value: vm.darkMode,
-            onChanged: vm.toggleDarkMode,
+            onChanged: (v) =>
+                vm.toggleDarkMode(v, onError: (msg) => showToast(msg)),
           ),
           _toggleRow(
             icon: Icons.location_on_outlined,
             title: 'Share live location',
             value: vm.shareLiveLocation,
-            onChanged: vm.toggleShareLiveLocation,
+            onChanged: (v) =>
+                vm.toggleShareLiveLocation(v, onError: (msg) => showToast(msg)),
           ),
         ],
       ),

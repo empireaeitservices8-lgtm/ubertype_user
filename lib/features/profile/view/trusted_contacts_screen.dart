@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/profile/view_model/trusted_contacts_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 import 'package:zipo_user/widgets/app_custom_text_field.dart';
 
@@ -22,6 +24,9 @@ class _TrustedContactsScreenState extends State<TrustedContactsScreen> {
   void initState() {
     super.initState();
     _viewModel = TrustedContactsViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchContacts(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -30,11 +35,50 @@ class _TrustedContactsScreenState extends State<TrustedContactsScreen> {
     super.dispose();
   }
 
-  void _showAddContactSheet(TrustedContactsViewModel vm) {
+  Future<void> _pickFromDeviceContacts(TrustedContactsViewModel vm) async {
+    try {
+      final granted = await FlutterContacts.requestPermission(readonly: true);
+      if (!granted) {
+        showToast('Please allow Contacts permission to select a contact');
+        if (mounted) _showAddContactSheet(vm);
+        return;
+      }
+
+      final contact = await FlutterContacts.openExternalPick();
+      if (contact == null || !mounted) return;
+
+      final fullContact = contact.phones.isNotEmpty
+          ? contact
+          : (await FlutterContacts.getContact(contact.id) ?? contact);
+
+      final name = fullContact.displayName.trim();
+      final digits = fullContact.phones.isNotEmpty
+          ? fullContact.phones.first.number.replaceAll(RegExp(r'\D'), '')
+          : '';
+      final normalizedPhone =
+          digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+
+      if (!mounted) return;
+      _showAddContactSheet(
+        vm,
+        initialName: name,
+        initialPhone: normalizedPhone,
+      );
+    } catch (_) {
+      showToast('Unable to open Contacts. You can enter details manually.');
+      if (mounted) _showAddContactSheet(vm);
+    }
+  }
+
+  void _showAddContactSheet(
+    TrustedContactsViewModel vm, {
+    String initialName = '',
+    String initialPhone = '',
+  }) {
     final formKey = GlobalKey<FormState>();
-    final nameCtrl = TextEditingController();
+    final nameCtrl = TextEditingController(text: initialName);
     final relationCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController(text: initialPhone);
 
     showModalBottomSheet<void>(
       context: context,
@@ -191,14 +235,18 @@ class _TrustedContactsScreenState extends State<TrustedContactsScreen> {
                         color: Colors.transparent,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(26.r),
-                          onTap: () {
+                          onTap: () async {
                             if (formKey.currentState?.validate() ?? false) {
-                              vm.addContact(
+                              final added = await vm.addContact(
                                 name: nameCtrl.text,
                                 relation: relationCtrl.text,
-                                phone: '+91 ${phoneCtrl.text.trim()}',
+                                phone: phoneCtrl.text.trim(),
+                                onError: (msg) => showToast(msg),
                               );
-                              Navigator.pop(sheetCtx);
+                              if (added && sheetCtx.mounted) {
+                                showToast('Trusted contact added');
+                                Navigator.pop(sheetCtx);
+                              }
                             }
                           },
                           child: Center(
@@ -247,6 +295,14 @@ class _TrustedContactsScreenState extends State<TrustedContactsScreen> {
                     children: [
                       SizedBox(height: 28.h),
                       _topBar(context),
+                      if (vm.isLoading || vm.isMutating) ...[
+                        SizedBox(height: 12.h),
+                        LinearProgressIndicator(
+                          color: AppColors().color5B3DF5,
+                          backgroundColor: AppColors().colorECE8FF,
+                          minHeight: 3,
+                        ),
+                      ],
                       SizedBox(height: 22.h),
                       Text(
                         'They can follow your trips and get alerts',
@@ -256,15 +312,33 @@ class _TrustedContactsScreenState extends State<TrustedContactsScreen> {
                         ),
                       ),
                       SizedBox(height: 16.h),
-                      ...List.generate(vm.contacts.length, (index) {
-                        return Padding(
-                          padding: EdgeInsets.only(bottom: 12.h),
-                          child: _contactCard(
-                            contact: vm.contacts[index],
-                            onDelete: () => vm.removeContact(index),
+                      if (!vm.isLoading && vm.contacts.isEmpty)
+                        Padding(
+                          padding: EdgeInsets.symmetric(vertical: 20.h),
+                          child: Center(
+                            child: Text(
+                              'No trusted contacts added yet',
+                              style: TextStyle(
+                                color: AppColors().color767389,
+                                fontSize: 13.sp,
+                              ),
+                            ),
                           ),
-                        );
-                      }),
+                        )
+                      else
+                        ...List.generate(vm.contacts.length, (index) {
+                          return Padding(
+                            padding: EdgeInsets.only(bottom: 12.h),
+                            child: _contactCard(
+                              contact: vm.contacts[index],
+                              onDelete: () => vm.removeContact(
+                                index,
+                                onError: (msg) => showToast(msg),
+                                onSuccess: (msg) => showToast(msg),
+                              ),
+                            ),
+                          );
+                        }),
                       SizedBox(height: 6.h),
                       SizedBox(
                         width: double.infinity,
@@ -274,7 +348,7 @@ class _TrustedContactsScreenState extends State<TrustedContactsScreen> {
                           borderRadius: BorderRadius.circular(26.r),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(26.r),
-                            onTap: () => _showAddContactSheet(vm),
+                            onTap: () => _pickFromDeviceContacts(vm),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -452,7 +526,11 @@ class _TrustedContactsScreenState extends State<TrustedContactsScreen> {
           ),
           Switch(
             value: vm.autoShareTrips,
-            onChanged: vm.toggleAutoShare,
+            onChanged: (v) => vm.toggleAutoShare(
+              v,
+              onError: (msg) => showToast(msg),
+              onSuccess: (msg) => showToast(msg),
+            ),
             activeThumbColor: AppColors().colorWhite,
             activeTrackColor: AppColors().color5B3DF5,
             inactiveThumbColor: AppColors().colorWhite,

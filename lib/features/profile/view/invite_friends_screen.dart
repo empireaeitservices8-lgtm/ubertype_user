@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:zipo_user/features/profile/view_model/invite_friends_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class InviteFriendsScreen extends StatefulWidget {
@@ -21,6 +23,9 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
   void initState() {
     super.initState();
     _viewModel = InviteFriendsViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchReferral(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -30,14 +35,44 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
   }
 
   Future<void> _copyCode(String code) async {
+    if (code.trim().isEmpty) {
+      showToast('Referral code is not available yet');
+      return;
+    }
     await Clipboard.setData(ClipboardData(text: code));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Copied $code to clipboard'),
-        backgroundColor: AppColors().color10B981,
-      ),
-    );
+    showToast('Copied $code to clipboard');
+  }
+
+  Future<void> _shareOnWhatsApp(String code) async {
+    if (code.trim().isEmpty) {
+      showToast('Referral code is not available yet');
+      return;
+    }
+    final message =
+        'Join me on XLIV GO! Use my invite code $code and get ₹100 off your first ride.';
+    final encoded = Uri.encodeComponent(message);
+    final whatsappUri = Uri.parse('whatsapp://send?text=$encoded');
+    final webUri = Uri.parse('https://wa.me/?text=$encoded');
+
+    try {
+      if (await launchUrl(whatsappUri, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+      if (await launchUrl(webUri, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+      await Clipboard.setData(ClipboardData(text: code));
+      showToast('WhatsApp not found. Invite code copied!');
+    } catch (_) {
+      try {
+        if (await launchUrl(webUri, mode: LaunchMode.externalApplication)) {
+          return;
+        }
+      } catch (_) {}
+      await Clipboard.setData(ClipboardData(text: code));
+      showToast('Unable to open WhatsApp. Invite code copied!');
+    }
   }
 
   @override
@@ -67,8 +102,16 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
                               children: [
                                 SizedBox(height: 28.h),
                                 _topBar(context),
+                                if (vm.isLoading) ...[
+                                  SizedBox(height: 12.h),
+                                  LinearProgressIndicator(
+                                    color: AppColors().color5B3DF5,
+                                    backgroundColor: AppColors().colorECE8FF,
+                                    minHeight: 3,
+                                  ),
+                                ],
                                 SizedBox(height: 22.h),
-                                _heroCard(),
+                                _heroCard(vm),
                                 SizedBox(height: 18.h),
                                 _referralCodeCard(vm),
                                 SizedBox(height: 26.h),
@@ -176,7 +219,7 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
     );
   }
 
-  Widget _heroCard() {
+  Widget _heroCard(InviteFriendsViewModel vm) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(22.r),
       child: Container(
@@ -213,7 +256,7 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
                   ),
                   SizedBox(height: 16.h),
                   Text(
-                    'Give ₹100, Get ₹100',
+                    vm.heroTitle,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors().colorWhite,
@@ -223,7 +266,7 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
                   ),
                   SizedBox(height: 8.h),
                   Text(
-                    'Your friends get ₹100 off their first ride.\nYou get ₹100 when they ride.',
+                    vm.heroSubtitle,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors().colorWhite.withValues(alpha: 0.88),
@@ -251,7 +294,9 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
         children: [
           Expanded(
             child: Text(
-              vm.referralCode,
+              vm.referralCode.isNotEmpty
+                  ? vm.referralCode
+                  : (vm.isLoading ? 'Loading...' : '—'),
               style: TextStyle(
                 color: AppColors().color14112B,
                 fontSize: 15.sp,
@@ -309,7 +354,7 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(27.r),
-            onTap: () => _copyCode(vm.referralCode),
+            onTap: () => _shareOnWhatsApp(vm.referralCode),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

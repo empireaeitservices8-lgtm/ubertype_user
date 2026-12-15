@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/main_Screen/view/main_screen.dart';
 import 'package:zipo_user/features/booking_flow/view_model/receipt_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class ReceiptScreen extends StatefulWidget {
@@ -22,6 +23,14 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   void initState() {
     super.initState();
     _viewModel = ReceiptViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final arg = ModalRoute.of(context)?.settings.arguments;
+      final rideId = arg is int ? arg : null;
+      _viewModel.fetchReceipt(
+        rideId: rideId,
+        onError: (msg) => showToast(msg),
+      );
+    });
   }
 
   @override
@@ -57,6 +66,14 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                               children: [
                                 SizedBox(height: 14.h),
                                 _topBar(context),
+                                if (vm.isLoading) ...[
+                                  SizedBox(height: 12.h),
+                                  LinearProgressIndicator(
+                                    color: AppColors().color5B3DF5,
+                                    backgroundColor: AppColors().colorECE8FF,
+                                    minHeight: 3,
+                                  ),
+                                ],
                                 SizedBox(height: 22.h),
                                 _totalFareCard(vm),
                                 SizedBox(height: 22.h),

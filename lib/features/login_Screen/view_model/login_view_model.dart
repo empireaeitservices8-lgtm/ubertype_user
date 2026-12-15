@@ -43,9 +43,7 @@ class LoginViewModel extends ViewModel {
 
   String get formattedPhoneNumber {
     final trimmed = phoneController.text.trim();
-    return trimmed.isEmpty
-        ? '$_countryCode 98765 43210'
-        : '$_countryCode $trimmed';
+    return trimmed.isEmpty ? _countryCode : '$_countryCode $trimmed';
   }
 
   Future<SendOtpResponse?> sendOtp({

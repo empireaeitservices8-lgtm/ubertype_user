@@ -1,19 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_models.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
+import 'package:zipo_user/features/booking_flow/repository/booking_repository.dart';
 import 'package:zipo_user/providers/view_model.dart';
 
-class ChatMessage {
-  final String text;
-  final bool isMe;
-  final bool isSeen;
-
-  const ChatMessage({
-    required this.text,
-    required this.isMe,
-    this.isSeen = false,
-  });
-}
+export 'package:zipo_user/features/booking_flow/model/booking_models.dart'
+    show ChatMessage;
 
 class ChatViewModel extends ViewModel {
+  final BookingRepository _repository;
+
+  ChatViewModel({BookingRepository? repository})
+      : _repository = repository ?? BookingRepository();
+
   final TextEditingController messageController = TextEditingController();
   final ScrollController scrollController = ScrollController();
 
@@ -23,38 +22,101 @@ class ChatViewModel extends ViewModel {
     'On my way',
   ];
 
-  final List<ChatMessage> _messages = [
-    const ChatMessage(
-      text: 'Hi, I am at Gate 2 near the ATM',
-      isMe: false,
-    ),
-    const ChatMessage(
-      text: 'Great, coming in 2 minutes',
-      isMe: true,
-    ),
-    const ChatMessage(
-      text: 'Ok, I see your car',
-      isMe: false,
-    ),
-    const ChatMessage(
-      text: 'Wearing a blue jacket',
-      isMe: true,
-      isSeen: true,
-    ),
-  ];
-
+  List<ChatMessage> _messages = [];
   List<ChatMessage> get messages => List.unmodifiable(_messages);
 
-  void sendMessage([String? preset]) {
+  bool _isSending = false;
+  bool get isSending => _isSending;
+
+  Future<void> fetchMessages({
+    int? rideId,
+    ValueChanged<String>? onError,
+  }) async {
+    final targetId = rideId ?? BookingSession.instance.activeRideId;
+    if (targetId == null || targetId <= 0) return;
+
+    isLoading = true;
+    bool errorHandled = false;
+    try {
+      await _repository.getRideMessages(
+        rideId: targetId,
+        onSuccess: (items) {
+          _messages = items;
+          notifyListeners();
+          _scrollToBottom();
+        },
+        onError: (err) {
+          errorHandled = true;
+          final msg = err.message.trim().isNotEmpty
+              ? err.message.trim()
+              : 'Failed to load messages.';
+          onError?.call(msg);
+        },
+      );
+    } catch (_) {
+      if (!errorHandled) {
+        onError?.call('Failed to load messages.');
+      }
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  Future<void> sendMessage({
+    String? preset,
+    int? rideId,
+    ValueChanged<String>? onError,
+  }) async {
+    if (_isSending) return;
     final text = (preset ?? messageController.text).trim();
     if (text.isEmpty) return;
 
-    _messages.add(ChatMessage(text: text, isMe: true, isSeen: true));
-    if (preset == null) {
-      messageController.clear();
+    final targetId = rideId ?? BookingSession.instance.activeRideId;
+    if (targetId == null || targetId <= 0) {
+      onError?.call('No active ride found for chat.');
+      return;
     }
-    notifyListeners();
 
+    _isSending = true;
+    notifyListeners();
+    bool errorHandled = false;
+
+    try {
+      ChatMessage? sent;
+      await _repository.sendRideMessage(
+        rideId: targetId,
+        message: text,
+        onSuccess: (msg) {
+          sent = msg;
+        },
+        onError: (err) {
+          errorHandled = true;
+          final msg = err.message.trim().isNotEmpty
+              ? err.message.trim()
+              : 'Failed to send message.';
+          onError?.call(msg);
+        },
+      );
+
+      if (sent != null) {
+        if (preset == null) {
+          messageController.clear();
+        }
+        _messages = [..._messages, sent!];
+        notifyListeners();
+        _scrollToBottom();
+      }
+    } catch (_) {
+      if (!errorHandled) {
+        onError?.call('Failed to send message.');
+      }
+    } finally {
+      _isSending = false;
+      notifyListeners();
+    }
+  }
+
+  void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (scrollController.hasClients) {
         scrollController.animateTo(

@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/booking_flow/view/tip_feedback_screen.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
 import 'package:zipo_user/features/booking_flow/view_model/trip_complete_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class TripCompleteScreen extends StatefulWidget {
@@ -91,7 +93,10 @@ class _TripCompleteScreenState extends State<TripCompleteScreen> {
                                 ),
                                 SizedBox(height: 6.h),
                                 Text(
-                                  'Central Mall to Tech Park, Block B',
+                                  [
+  BookingSession.instance.pickupAddress,
+  BookingSession.instance.dropoffAddress,
+].where((e) => e.trim().isNotEmpty).join(' to '),
                                   style: TextStyle(
                                     color: AppColors().color767389,
                                     fontSize: 13.sp,
@@ -99,7 +104,7 @@ class _TripCompleteScreenState extends State<TripCompleteScreen> {
                                 ),
                                 SizedBox(height: 18.h),
                                 Text(
-                                  '₹240',
+                                  BookingSession.instance.estimatedFare,
                                   style: TextStyle(
                                     color: AppColors().color5B3DF5,
                                     fontSize: 34.sp,
@@ -108,7 +113,9 @@ class _TripCompleteScreenState extends State<TripCompleteScreen> {
                                 ),
                                 SizedBox(height: 4.h),
                                 Text(
-                                  'Paid with Visa •••• 4821',
+                                  BookingSession.instance.paymentMethodLabel.isNotEmpty
+    ? 'Paid with ${BookingSession.instance.paymentMethodLabel}'
+    : 'Payment completed',
                                   style: TextStyle(
                                     color: AppColors().color767389,
                                     fontSize: 12.sp,
@@ -118,7 +125,7 @@ class _TripCompleteScreenState extends State<TripCompleteScreen> {
                                 _ratingCard(vm),
                                 const Spacer(),
                                 SizedBox(height: 24.h),
-                                _submitButton(context),
+                                _submitButton(context, vm),
                                 SizedBox(height: 24.h),
                               ],
                             );
@@ -165,7 +172,9 @@ class _TripCompleteScreenState extends State<TripCompleteScreen> {
           ),
           SizedBox(height: 12.h),
           Text(
-            'How was your ride with Daniel?',
+            BookingSession.instance.driverName.isNotEmpty
+    ? 'How was your ride with ${BookingSession.instance.driverName}?'
+    : 'How was your ride?',
             style: TextStyle(
               color: AppColors().color14112B,
               fontSize: 14.sp,
@@ -235,7 +244,7 @@ class _TripCompleteScreenState extends State<TripCompleteScreen> {
     );
   }
 
-  Widget _submitButton(BuildContext context) {
+  Widget _submitButton(BuildContext context, TripCompleteViewModel vm) {
     return SizedBox(
       width: double.infinity,
       height: 54.h,
@@ -257,18 +266,37 @@ class _TripCompleteScreenState extends State<TripCompleteScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(27.r),
-            onTap: () {
-              Navigator.pushNamed(context, TipFeedbackScreen.routeName);
-            },
+            onTap: vm.isLoading
+                ? null
+                : () async {
+                    final msg = await vm.submitRating(
+                      onError: (e) => showToast(e),
+                    );
+                    if (msg != null && context.mounted) {
+                      showToast(msg);
+                      Navigator.pushNamed(context, TipFeedbackScreen.routeName);
+                    }
+                  },
             child: Center(
-              child: Text(
-                'Submit rating',
-                style: TextStyle(
-                  color: AppColors().colorWhite,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: vm.isLoading
+                  ? SizedBox(
+                      width: 22.r,
+                      height: 22.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors().colorWhite,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      'Submit rating',
+                      style: TextStyle(
+                        color: AppColors().colorWhite,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
         ),

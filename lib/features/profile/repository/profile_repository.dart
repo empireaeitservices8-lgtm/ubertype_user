@@ -21,4 +21,27 @@ class ProfileRepository {
       onError: onError,
     );
   }
+
+  Future<AccountProfileModel> updateProfile({
+    required String firstName,
+    required String lastName,
+    required String email,
+    Function(AppError msg)? onError,
+    Function(AccountProfileModel value)? onSuccess,
+  }) async {
+    await _apiService.initTokenToHeader();
+    return _apiService.executeAPI<AccountProfileModel>(
+      methodToCall: _apiService.dio.patch(
+        urlAccountProfile,
+        data: {
+          'first_name': firstName,
+          'last_name': lastName,
+          'email': email,
+        },
+      ),
+      converter: (data) => AccountProfileModel.fromJson(data),
+      onSuccess: onSuccess,
+      onError: onError,
+    );
+  }
 }

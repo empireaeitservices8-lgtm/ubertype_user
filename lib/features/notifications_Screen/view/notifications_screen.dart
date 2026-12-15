@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/notifications_Screen/view_model/notifications_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -21,6 +22,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     _viewModel = NotificationsViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchNotifications(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -40,42 +44,76 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           body: SafeArea(
             child: Consumer<NotificationsViewModel>(
               builder: (context, vm, _) {
-                return SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  padding: EdgeInsets.symmetric(horizontal: 20.w),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(height: 28.h),
-                      _topBar(context),
-                      SizedBox(height: 22.h),
-                      Text(
-                        'Today',
-                        style: TextStyle(
-                          color: AppColors().color767389,
-                          fontSize: 12.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      SizedBox(height: 12.h),
-                      ...List.generate(vm.items.length, (index) {
-                        return Padding(
-                          padding: EdgeInsets.only(bottom: 12.h),
-                          child: _notificationCard(
-                            context: context,
-                            item: vm.items[index],
-                            onTap: () {
-                              vm.markRead(index);
-                              Navigator.pushNamed(
-                                context,
-                                vm.items[index].targetRoute,
-                              );
-                            },
+                return RefreshIndicator(
+                  color: AppColors().color5B3DF5,
+                  onRefresh: () =>
+                      vm.fetchNotifications(onError: (msg) => showToast(msg)),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: ClampingScrollPhysics(),
+                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 20.w),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(height: 28.h),
+                        _topBar(context),
+                        if (vm.isLoading) ...[
+                          SizedBox(height: 12.h),
+                          LinearProgressIndicator(
+                            color: AppColors().color5B3DF5,
+                            backgroundColor: AppColors().colorECE8FF,
+                            minHeight: 3,
                           ),
-                        );
-                      }),
-                      SizedBox(height: 20.h),
-                    ],
+                        ],
+                        SizedBox(height: 22.h),
+                        if (!vm.isLoading && vm.items.isEmpty)
+                          Padding(
+                            padding: EdgeInsets.symmetric(vertical: 80.h),
+                            child: Center(
+                              child: Text(
+                                vm.errorMessage ?? 'No notifications yet',
+                                style: TextStyle(
+                                  color: AppColors().color767389,
+                                  fontSize: 14.sp,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          )
+                        else ...[
+                          Text(
+                            'Recent',
+                            style: TextStyle(
+                              color: AppColors().color767389,
+                              fontSize: 12.sp,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          SizedBox(height: 12.h),
+                          ...List.generate(vm.items.length, (index) {
+                            final item = vm.items[index];
+                            return Padding(
+                              padding: EdgeInsets.only(bottom: 12.h),
+                              child: _notificationCard(
+                                context: context,
+                                item: item,
+                                onTap: () {
+                                  vm.markRead(index);
+                                  if (item.targetRoute != null) {
+                                    Navigator.pushNamed(
+                                      context,
+                                      item.targetRoute!,
+                                    );
+                                  }
+                                },
+                              ),
+                            );
+                          }),
+                        ],
+                        SizedBox(height: 20.h),
+                      ],
+                    ),
                   ),
                 );
               },

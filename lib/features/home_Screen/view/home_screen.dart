@@ -434,7 +434,7 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Get 30% off your next 3 rides',
+                  'Offers & Promos',
                   style: TextStyle(
                     color: AppColors().colorWhite,
                     fontSize: 14.sp,
@@ -443,7 +443,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 SizedBox(height: 2.h),
                 Text(
-                  'Use code ZIPO30',
+                  'Explore available offers',
                   style: TextStyle(
                     color: AppColors().colorWhite.withValues(alpha: 0.85),
                     fontSize: 12.sp,

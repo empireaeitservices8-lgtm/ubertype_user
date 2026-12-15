@@ -6,6 +6,7 @@ import 'package:zipo_user/features/addCard_Screen/view/add_card_screen.dart';
 import 'package:zipo_user/features/booking_flow/view/finding_driver_screen.dart';
 import 'package:zipo_user/features/booking_flow/view/offers_screen.dart';
 import 'package:zipo_user/features/booking_flow/view_model/payment_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class PaymentScreen extends StatefulWidget {
@@ -24,6 +25,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
   void initState() {
     super.initState();
     _viewModel = PaymentViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchPaymentOptions(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -100,7 +104,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               ),
                               alignment: Alignment.center,
                               child: Icon(
-                                selected.icon,
+                                selected?.icon ??
+                                    Icons.account_balance_wallet_outlined,
                                 color: AppColors().color5B3DF5,
                                 size: 20.sp,
                               ),
@@ -111,7 +116,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    selected.title,
+                                    selected?.title ?? '',
                                     style: TextStyle(
                                       color: AppColors().color14112B,
                                       fontSize: 15.sp,
@@ -120,7 +125,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                   ),
                                   SizedBox(height: 2.h),
                                   Text(
-                                    selected.subtitle,
+                                    selected?.subtitle ?? '',
                                     style: TextStyle(
                                       color: AppColors().color767389,
                                       fontSize: 12.sp,

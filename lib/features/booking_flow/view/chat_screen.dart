@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
 import 'package:zipo_user/features/booking_flow/view_model/chat_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -21,6 +23,9 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _viewModel = ChatViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchMessages(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -44,6 +49,12 @@ class _ChatScreenState extends State<ChatScreen> {
                   children: [
                     _header(context),
                     Divider(height: 1, color: AppColors().colorE5E3EE),
+                    if (vm.isLoading)
+                      LinearProgressIndicator(
+                        color: AppColors().color5B3DF5,
+                        backgroundColor: AppColors().colorECE8FF,
+                        minHeight: 2.5,
+                      ),
                     Expanded(
                       child: ListView.builder(
                         controller: vm.scrollController,
@@ -137,7 +148,9 @@ class _ChatScreenState extends State<ChatScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Daniel K.',
+                  BookingSession.instance.driverName.isNotEmpty
+                      ? BookingSession.instance.driverName
+                      : 'Driver',
                   style: TextStyle(
                     color: AppColors().color14112B,
                     fontSize: 15.sp,
@@ -146,7 +159,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
                 SizedBox(height: 1.h),
                 Text(
-                  'White Camry · ABC 1234',
+                  BookingSession.instance.driverVehicle,
                   style: TextStyle(
                     color: AppColors().color767389,
                     fontSize: 11.sp,
@@ -163,7 +176,9 @@ class _ChatScreenState extends State<ChatScreen> {
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: const Text('Calling Daniel K....'),
+                    content: Text(
+                    'Calling ${BookingSession.instance.driverName.isNotEmpty ? BookingSession.instance.driverName : 'driver'}...',
+                  ),
                     backgroundColor: AppColors().color5B3DF5,
                   ),
                 );
@@ -246,7 +261,12 @@ class _ChatScreenState extends State<ChatScreen> {
             borderRadius: BorderRadius.circular(19.r),
             child: InkWell(
               borderRadius: BorderRadius.circular(19.r),
-              onTap: () => vm.sendMessage(reply),
+              onTap: vm.isSending
+                  ? null
+                  : () => vm.sendMessage(
+                        preset: reply,
+                        onError: (msg) => showToast(msg),
+                      ),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 14.w),
                 child: Center(
@@ -283,7 +303,9 @@ class _ChatScreenState extends State<ChatScreen> {
               alignment: Alignment.center,
               child: TextField(
                 controller: vm.messageController,
-                onSubmitted: (_) => vm.sendMessage(),
+                onSubmitted: (_) => vm.sendMessage(
+                  onError: (msg) => showToast(msg),
+                ),
                 cursorColor: AppColors().color5B3DF5,
                 style: TextStyle(
                   color: AppColors().color14112B,
@@ -299,7 +321,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   disabledBorder: InputBorder.none,
                   errorBorder: InputBorder.none,
                   focusedErrorBorder: InputBorder.none,
-                  hintText: 'Message Daniel...',
+                  hintText: 'Message driver...',
                   hintStyle: TextStyle(
                     color: AppColors().color767389.withValues(alpha: 0.75),
                     fontSize: 14.sp,
@@ -315,14 +337,31 @@ class _ChatScreenState extends State<ChatScreen> {
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: () => vm.sendMessage(),
+              onTap: vm.isSending
+                  ? null
+                  : () => vm.sendMessage(
+                        onError: (msg) => showToast(msg),
+                      ),
               child: SizedBox(
                 width: 48.r,
                 height: 48.r,
-                child: Icon(
-                  Icons.send_rounded,
-                  color: AppColors().colorWhite,
-                  size: 20.sp,
+                child: Center(
+                  child: vm.isSending
+                      ? SizedBox(
+                          width: 20.r,
+                          height: 20.r,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              AppColors().colorWhite,
+                            ),
+                          ),
+                        )
+                      : Icon(
+                          Icons.send_rounded,
+                          color: AppColors().colorWhite,
+                          size: 20.sp,
+                        ),
                 ),
               ),
             ),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/profile/view_model/zipo_one_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class ZipoOneScreen extends StatefulWidget {
@@ -21,6 +22,9 @@ class _ZipoOneScreenState extends State<ZipoOneScreen> {
   void initState() {
     super.initState();
     _viewModel = ZipoOneViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchMembership(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -82,6 +86,16 @@ class _ZipoOneScreenState extends State<ZipoOneScreen> {
                                     children: [
                                       SizedBox(height: 24.h),
                                       _backButton(context),
+                                      if (vm.isLoading) ...[
+                                        SizedBox(height: 12.h),
+                                        LinearProgressIndicator(
+                                          color: AppColors().colorF59E0B,
+                                          backgroundColor: AppColors()
+                                              .colorWhite
+                                              .withValues(alpha: 0.15),
+                                          minHeight: 3,
+                                        ),
+                                      ],
                                       SizedBox(height: 18.h),
                                       Center(
                                         child: Container(
@@ -109,7 +123,7 @@ class _ZipoOneScreenState extends State<ZipoOneScreen> {
                                       SizedBox(height: 20.h),
                                       Center(
                                         child: Text(
-                                          'Zipo One',
+                                          'XLIV GO One',
                                           style: TextStyle(
                                             color: AppColors().colorWhite,
                                             fontSize: 30.sp,
@@ -144,6 +158,34 @@ class _ZipoOneScreenState extends State<ZipoOneScreen> {
                                       const Spacer(),
                                       SizedBox(height: 28.h),
                                       _joinButton(context, vm),
+                                      if (vm.isMember) ...[
+                                        SizedBox(height: 12.h),
+                                        Center(
+                                          child: TextButton(
+                                            onPressed: vm.isSubmitting
+                                                ? null
+                                                : () async {
+                                                    final msg =
+                                                        await vm.cancelPlan(
+                                                      onError: (e) =>
+                                                          showToast(e),
+                                                    );
+                                                    if (msg != null &&
+                                                        context.mounted) {
+                                                      showToast(msg);
+                                                    }
+                                                  },
+                                            child: Text(
+                                              'Cancel membership',
+                                              style: TextStyle(
+                                                color: AppColors().colorEA4335,
+                                                fontSize: 13.sp,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                       SizedBox(height: 14.h),
                                       Center(
                                         child: Text(
@@ -237,7 +279,7 @@ class _ZipoOneScreenState extends State<ZipoOneScreen> {
         Expanded(
           child: _planCard(
             title: 'Monthly',
-            price: '₹149',
+            price: vm.monthlyPrice,
             subtitle: 'per month',
             subtitleColor: AppColors().color767389,
             isSelected: vm.selectedPlanIndex == 0,
@@ -251,7 +293,7 @@ class _ZipoOneScreenState extends State<ZipoOneScreen> {
             children: [
               _planCard(
                 title: 'Yearly',
-                price: '₹999',
+                price: vm.yearlyPrice,
                 subtitle: 'save 44%',
                 subtitleColor: AppColors().color10B981,
                 isSelected: vm.selectedPlanIndex == 1,
@@ -372,26 +414,38 @@ class _ZipoOneScreenState extends State<ZipoOneScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(27.r),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Zipo One ${vm.selectedPlanSummary} trial activated!',
-                  ),
-                  backgroundColor: AppColors().color10B981,
-                ),
-              );
-              if (Navigator.canPop(context)) Navigator.pop(context);
-            },
+            onTap: vm.isSubmitting
+                ? null
+                : () async {
+                    final msg = await vm.joinPlan(
+                      onError: (e) => showToast(e),
+                    );
+                    if (msg != null && context.mounted) {
+                      showToast(msg);
+                    }
+                  },
             child: Center(
-              child: Text(
-                'Join Zipo One',
-                style: TextStyle(
-                  color: AppColors().colorWhite,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: vm.isSubmitting
+                  ? SizedBox(
+                      width: 22.r,
+                      height: 22.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors().colorWhite,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      vm.isMember
+                          ? 'Active (${vm.activePlan ?? vm.selectedPlanKey})'
+                          : 'Join XLIV GO One',
+                      style: TextStyle(
+                        color: AppColors().colorWhite,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
         ),

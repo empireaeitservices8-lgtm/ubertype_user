@@ -1,24 +1,65 @@
+import 'package:flutter/foundation.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_models.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
+import 'package:zipo_user/features/booking_flow/repository/booking_repository.dart';
 import 'package:zipo_user/providers/view_model.dart';
 
-class FareLineItem {
-  final String label;
-  final String amount;
-
-  const FareLineItem({required this.label, required this.amount});
-}
+export 'package:zipo_user/features/booking_flow/model/booking_models.dart'
+    show FareLineItem;
 
 class ReceiptViewModel extends ViewModel {
-  final String totalFare = '₹240.00';
-  final String status = 'Paid';
-  final String pickup = 'Central Mall, Gate 2';
-  final String dropoff = 'Tech Park, Block B';
-  final String paymentMethod = 'Visa •••• 4821';
-  final String tripDateTime = '30 Nov 2026 · 8:58 AM';
+  final BookingRepository _repository;
 
-  final List<FareLineItem> breakdown = const [
-    FareLineItem(label: 'Trip fare', amount: '₹210.00'),
-    FareLineItem(label: 'Booking fee', amount: '₹10.00'),
-    FareLineItem(label: 'Taxes & GST', amount: '₹20.00'),
-    FareLineItem(label: 'Promo ZIPO30', amount: '-₹0.00'),
-  ];
+  ReceiptViewModel({BookingRepository? repository})
+      : _repository = repository ?? BookingRepository();
+
+  RideReceiptModel? _receipt;
+
+  String get totalFare => _receipt?.totalFare ?? '₹0.00';
+  String get status => _receipt?.status ?? '';
+  String get pickup =>
+      (_receipt?.pickup.isNotEmpty ?? false)
+          ? _receipt!.pickup
+          : BookingSession.instance.pickupAddress;
+  String get dropoff =>
+      (_receipt?.dropoff.isNotEmpty ?? false)
+          ? _receipt!.dropoff
+          : BookingSession.instance.dropoffAddress;
+  String get paymentMethod => _receipt?.paymentMethod ?? '';
+  String get tripDateTime => _receipt?.tripDateTime ?? '';
+  List<FareLineItem> get breakdown =>
+      List.unmodifiable(_receipt?.breakdown ?? const []);
+
+  Future<void> fetchReceipt({
+    int? rideId,
+    ValueChanged<String>? onError,
+  }) async {
+    final targetId = rideId ?? BookingSession.instance.activeRideId;
+    if (targetId == null || targetId <= 0) return;
+
+    isLoading = true;
+    bool errorHandled = false;
+    try {
+      await _repository.getReceipt(
+        rideId: targetId,
+        onSuccess: (model) {
+          _receipt = model;
+          notifyListeners();
+        },
+        onError: (err) {
+          errorHandled = true;
+          final msg = err.message.trim().isNotEmpty
+              ? err.message.trim()
+              : 'Failed to load receipt.';
+          onError?.call(msg);
+        },
+      );
+    } catch (_) {
+      if (!errorHandled) {
+        onError?.call('Failed to load receipt.');
+      }
+    } finally {
+      isLoading = false;
+    }
+  }
 }

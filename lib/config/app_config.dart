@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:zipo_user/utils/enums.dart';
 
 class AppConfig {
-  static const appName = "XLIV GO";
+  static const appName = "XLIV GO user";
   static const bundleId = "com.xlivgo.user";
   static const designWidth = 393.0;
   static const designHeight = 852.0;

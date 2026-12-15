@@ -11,10 +11,14 @@ import '_mixins_api.dart';
 class WebAPIService with WebAPIMixin, MixinAPIProvider {
   WebAPIService._initialise()
       : _dio = Dio(BaseOptions(
-            // connectTimeout: 5000, receiveTimeout: 3000,
+            connectTimeout: const Duration(seconds: 20),
+            receiveTimeout: const Duration(seconds: 20),
+            sendTimeout: const Duration(seconds: 20),
             headers: {
               "accept": "application/json",
+              "Connection": "close",
             })) {
+    dio.interceptors.add(_ConnectionRetryInterceptor(dio));
     if (kDebugMode) {
       dio.interceptors.add(_WebApiLoggerInterceptor());
     }
@@ -138,6 +142,63 @@ class WebAPIService with WebAPIMixin, MixinAPIProvider {
         onError?.call(msg);
       },
     );
+  }
+
+  static String extractDioErrorMessage(DioException err) {
+    final data = err.response?.data;
+    if (data is Map) {
+      for (final key in const ['message', 'Message', 'detail', 'error']) {
+        final val = data[key];
+        if (val != null && val.toString().trim().isNotEmpty) {
+          return val.toString().trim();
+        }
+      }
+      if (data.isNotEmpty) {
+        final first = data.values.first;
+        if (first is List && first.isNotEmpty) {
+          return first.first.toString().trim();
+        }
+        if (first != null && first.toString().trim().isNotEmpty) {
+          return first.toString().trim();
+        }
+      }
+    }
+    switch (err.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.connectionError:
+        return 'Please check your internet connection and try again.';
+      default:
+        return err.message ?? 'Something went wrong. Please try again.';
+    }
+  }
+}
+
+class _ConnectionRetryInterceptor extends Interceptor {
+  final Dio _dio;
+
+  _ConnectionRetryInterceptor(this._dio);
+
+  @override
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
+    final alreadyRetried = err.requestOptions.extra['_retried'] == true;
+    final isTransientAbort =
+        err.type == DioExceptionType.connectionError ||
+        err.type == DioExceptionType.unknown;
+
+    if (!alreadyRetried && isTransientAbort) {
+      err.requestOptions.extra['_retried'] = true;
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      try {
+        final response = await _dio.fetch(err.requestOptions);
+        return handler.resolve(response);
+      } catch (_) {}
+    }
+    handler.next(err);
   }
 }
 

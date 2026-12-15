@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/booking_flow/view/confirm_pickup_screen.dart';
 import 'package:zipo_user/features/booking_flow/view_model/search_destination_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class SearchDestinationScreen extends StatefulWidget {
@@ -23,6 +24,10 @@ class _SearchDestinationScreenState extends State<SearchDestinationScreen> {
   void initState() {
     super.initState();
     _viewModel = SearchDestinationViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchCurrentLocation(onError: (msg) => showToast(msg));
+      _viewModel.searchPlaces(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -52,8 +57,17 @@ class _SearchDestinationScreenState extends State<SearchDestinationScreen> {
                       SizedBox(height: 20.h),
                       _routeInputCard(vm),
                       SizedBox(height: 16.h),
+                      if (vm.isLoading)
+                        Padding(
+                          padding: EdgeInsets.only(bottom: 10.h),
+                          child: LinearProgressIndicator(
+                            color: AppColors().color5B3DF5,
+                            backgroundColor: AppColors().colorECE8FF,
+                            minHeight: 3,
+                          ),
+                        ),
                       Expanded(
-                        child: places.isEmpty
+                        child: places.isEmpty && !vm.isLoading
                             ? Center(
                                 child: Text(
                                   'No matching destinations found',
@@ -182,12 +196,14 @@ class _SearchDestinationScreenState extends State<SearchDestinationScreen> {
                   controller: vm.pickupController,
                   cursorColor: AppColors().color5B3DF5,
                   style: TextStyle(
-                    color: AppColors().color767389,
+                    color: AppColors().color14112B,
                     fontSize: 15.sp,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                   ),
                   decoration: _borderlessDecoration(
-                    'Current location',
+                    vm.isFetchingLocation
+                        ? 'Detecting current location...'
+                        : 'Current location',
                     hintColor: AppColors().color767389,
                   ),
                 ),
@@ -233,7 +249,7 @@ class _SearchDestinationScreenState extends State<SearchDestinationScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                   decoration: _borderlessDecoration(
-                    'Central Mall',
+                    'Enter destination',
                     hintColor: AppColors().color767389.withValues(alpha: 0.7),
                   ),
                 ),

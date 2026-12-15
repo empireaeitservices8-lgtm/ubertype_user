@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/addCard_Screen/view_model/add_card_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 import 'package:zipo_user/widgets/app_custom_text_field.dart';
 
@@ -208,7 +209,7 @@ class _AddCardScreenState extends State<AddCardScreen> {
                                   CustomTextField(
                                     padding: EdgeInsets.only(top: 16.h),
                                     label: 'Name on card',
-                                    hint: 'Alex Morgan',
+                                    hint: 'Cardholder name',
                                     controller: vm.nameController,
                                     textCapitalization:
                                         TextCapitalization.words,
@@ -448,26 +449,39 @@ class _AddCardScreenState extends State<AddCardScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(27.r),
-            onTap: () {
-              if (vm.validateForm()) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: const Text('Card saved successfully'),
-                    backgroundColor: AppColors().color10B981,
-                  ),
-                );
-                if (Navigator.canPop(context)) Navigator.pop(context);
-              }
-            },
+            onTap: vm.isLoading
+                ? null
+                : () async {
+                    if (!vm.validateForm()) return;
+                    FocusScope.of(context).unfocus();
+                    final saved = await vm.saveCard(
+                      onError: (msg) => showToast(msg),
+                    );
+                    if (saved && context.mounted) {
+                      showToast('Card saved successfully');
+                      if (Navigator.canPop(context)) Navigator.pop(context, true);
+                    }
+                  },
             child: Center(
-              child: Text(
-                'Save card',
-                style: TextStyle(
-                  color: AppColors().colorWhite,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: vm.isLoading
+                  ? SizedBox(
+                      width: 22.r,
+                      height: 22.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors().colorWhite,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      'Save card',
+                      style: TextStyle(
+                        color: AppColors().colorWhite,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
         ),

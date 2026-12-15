@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
 import 'package:zipo_user/features/booking_flow/view/safety_toolkit_screen.dart';
 import 'package:zipo_user/features/booking_flow/view/search_destination_screen.dart';
 import 'package:zipo_user/features/booking_flow/view/trip_complete_screen.dart';
 import 'package:zipo_user/features/booking_flow/view_model/trip_in_progress_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class TripInProgressScreen extends StatefulWidget {
@@ -28,16 +30,29 @@ class _TripInProgressScreenState extends State<TripInProgressScreen>
     _viewModel = TripInProgressViewModel();
     _tripController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 6),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) {
-          Navigator.pushReplacementNamed(
-            context,
-            TripCompleteScreen.routeName,
-          );
-        }
-      });
-    _tripController.forward();
+      duration: const Duration(milliseconds: 2200),
+    )..repeat(reverse: true);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.startPolling(
+        onStatusUpdate: (ride) {
+          if (!mounted) return;
+          if (ride.isCancelled) {
+            _viewModel.stopPolling();
+            BookingSession.instance.resetRide();
+            showToast('Ride was cancelled');
+            if (Navigator.canPop(context)) Navigator.pop(context);
+          } else if (ride.isCompleted) {
+            _viewModel.stopPolling();
+            Navigator.pushReplacementNamed(
+              context,
+              TripCompleteScreen.routeName,
+            );
+          }
+        },
+        onError: (msg) => showToast(msg),
+      );
+    });
   }
 
   @override
@@ -48,11 +63,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen>
   }
 
   Future<void> _pushAndResume(String routeName) async {
-    _tripController.stop();
     await Navigator.pushNamed(context, routeName);
-    if (mounted && !_tripController.isCompleted) {
-      _tripController.forward();
-    }
   }
 
   @override
@@ -191,22 +202,26 @@ class _TripInProgressScreenState extends State<TripInProgressScreen>
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   Text(
-                    vm.remainingTime,
+                    vm.remainingTime.isNotEmpty
+                        ? vm.remainingTime
+                        : 'Trip in progress',
                     style: TextStyle(
                       color: AppColors().color14112B,
                       fontSize: 24.sp,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  SizedBox(width: 8.w),
-                  Text(
-                    '· ${vm.remainingDistance}',
-                    style: TextStyle(
-                      color: AppColors().color767389,
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w500,
+                  if (vm.remainingDistance.isNotEmpty) ...[
+                    SizedBox(width: 8.w),
+                    Text(
+                      '· ${vm.remainingDistance}',
+                      style: TextStyle(
+                        color: AppColors().color767389,
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
               SizedBox(height: 14.h),
@@ -276,7 +291,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen>
                         onTap: () {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: const Text('Calling Daniel K....'),
+                              content: Text('Calling ${vm.driverName}...'),
                               backgroundColor: AppColors().color5B3DF5,
                             ),
                           );

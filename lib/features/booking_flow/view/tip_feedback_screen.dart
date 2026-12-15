@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/booking_flow/view/receipt_screen.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
 import 'package:zipo_user/features/booking_flow/view_model/tip_feedback_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class TipFeedbackScreen extends StatefulWidget {
@@ -80,7 +82,9 @@ class _TipFeedbackScreenState extends State<TipFeedbackScreen> {
                                 SizedBox(height: 16.h),
                                 Center(
                                   child: Text(
-                                    'Tip Daniel',
+                                    BookingSession.instance.driverName.isNotEmpty
+    ? 'Tip ${BookingSession.instance.driverName}'
+    : 'Tip your driver',
                                     style: TextStyle(
                                       color: AppColors().color14112B,
                                       fontSize: 22.sp,
@@ -362,18 +366,38 @@ class _TipFeedbackScreenState extends State<TipFeedbackScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(27.r),
-            onTap: () {
-              Navigator.pushNamed(context, ReceiptScreen.routeName);
-            },
+            onTap: vm.isLoading
+                ? null
+                : () async {
+                    FocusScope.of(context).unfocus();
+                    final msg = await vm.submitTip(
+                      onError: (e) => showToast(e),
+                    );
+                    if (msg != null && context.mounted) {
+                      showToast(msg);
+                      Navigator.pushNamed(context, ReceiptScreen.routeName);
+                    }
+                  },
             child: Center(
-              child: Text(
-                vm.ctaLabel,
-                style: TextStyle(
-                  color: AppColors().colorWhite,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: vm.isLoading
+                  ? SizedBox(
+                      width: 22.r,
+                      height: 22.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors().colorWhite,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      vm.ctaLabel,
+                      style: TextStyle(
+                        color: AppColors().colorWhite,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
         ),

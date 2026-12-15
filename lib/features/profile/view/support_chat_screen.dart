@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/profile/view_model/support_chat_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class SupportChatScreen extends StatefulWidget {
@@ -21,6 +22,13 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   void initState() {
     super.initState();
     _viewModel = SupportChatViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final arg = ModalRoute.of(context)?.settings.arguments;
+      if (arg is String && arg.trim().isNotEmpty) {
+        _viewModel.subject = arg.trim();
+      }
+      _viewModel.fetchTickets(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -45,6 +53,12 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                     SizedBox(height: 12.h),
                     _header(context),
                     Divider(height: 1, color: AppColors().colorE5E3EE),
+                    if (vm.isLoading)
+                      LinearProgressIndicator(
+                        color: AppColors().color5B3DF5,
+                        backgroundColor: AppColors().colorECE8FF,
+                        minHeight: 2.5,
+                      ),
                     Expanded(
                       child: ListView.builder(
                         controller: vm.scrollController,
@@ -133,7 +147,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Zipo Support',
+                  'XLIV GO Support',
                   style: TextStyle(
                     color: AppColors().color14112B,
                     fontSize: 15.sp,
@@ -203,7 +217,12 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
               borderRadius: BorderRadius.circular(19.r),
               child: InkWell(
                 borderRadius: BorderRadius.circular(19.r),
-                onTap: () => vm.sendMessage(reply),
+                onTap: vm.isSending
+                    ? null
+                    : () => vm.sendMessage(
+                          preset: reply,
+                          onError: (msg) => showToast(msg),
+                        ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: 16.w,
@@ -242,7 +261,9 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
               alignment: Alignment.center,
               child: TextField(
                 controller: vm.messageController,
-                onSubmitted: (_) => vm.sendMessage(),
+                onSubmitted: (_) => vm.sendMessage(
+                  onError: (msg) => showToast(msg),
+                ),
                 cursorColor: AppColors().color5B3DF5,
                 style: TextStyle(
                   color: AppColors().color14112B,
@@ -274,14 +295,31 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: () => vm.sendMessage(),
+              onTap: vm.isSending
+                  ? null
+                  : () => vm.sendMessage(
+                        onError: (msg) => showToast(msg),
+                      ),
               child: SizedBox(
                 width: 48.r,
                 height: 48.r,
-                child: Icon(
-                  Icons.send_rounded,
-                  color: AppColors().colorWhite,
-                  size: 20.sp,
+                child: Center(
+                  child: vm.isSending
+                      ? SizedBox(
+                          width: 20.r,
+                          height: 20.r,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              AppColors().colorWhite,
+                            ),
+                          ),
+                        )
+                      : Icon(
+                          Icons.send_rounded,
+                          color: AppColors().colorWhite,
+                          size: 20.sp,
+                        ),
                 ),
               ),
             ),

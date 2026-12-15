@@ -58,7 +58,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final phone = widget.params?.phoneNumber ?? '+91 98765 43210';
+    final phone = widget.params?.phoneNumber ?? '';
 
     return ChangeNotifierProvider.value(
       value: _viewModel,

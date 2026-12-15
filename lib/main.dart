@@ -14,12 +14,15 @@ import 'package:provider/provider.dart';
 import 'features/splashscreen/view/splashscreen.dart';
 import 'providers/language_provider.dart';
 import 'providers/theme_provider.dart';
+import 'services/fcm_service.dart';
 import 'utils/interceptors.dart';
 import 'utils/localization.dart';
 import 'utils/routes.dart';
 import 'utils/themes.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await FcmService.instance.initialize();
   runApp(const MyApp());
 }
 

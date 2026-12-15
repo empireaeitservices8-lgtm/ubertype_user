@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:zipo_user/providers/view_model.dart';
 
 class ScheduleDayOption {
@@ -13,39 +14,28 @@ class ScheduleDayOption {
 }
 
 class ScheduleRideViewModel extends ViewModel {
-  final List<ScheduleDayOption> days = const [
-    ScheduleDayOption(
-      weekdayLabel: 'Today',
-      dayNumber: '30',
-      summaryLabel: 'Today, 30 Nov',
-    ),
-    ScheduleDayOption(
-      weekdayLabel: 'Tue',
-      dayNumber: '1',
-      summaryLabel: 'Tue, 1 Dec',
-    ),
-    ScheduleDayOption(
-      weekdayLabel: 'Wed',
-      dayNumber: '2',
-      summaryLabel: 'Wed, 2 Dec',
-    ),
-    ScheduleDayOption(
-      weekdayLabel: 'Thu',
-      dayNumber: '3',
-      summaryLabel: 'Thu, 3 Dec',
-    ),
-    ScheduleDayOption(
-      weekdayLabel: 'Fri',
-      dayNumber: '4',
-      summaryLabel: 'Fri, 4 Dec',
-    ),
-  ];
+  late final List<ScheduleDayOption> days = _generateUpcomingDays();
+
+  List<ScheduleDayOption> _generateUpcomingDays() {
+    final now = DateTime.now();
+    return List<ScheduleDayOption>.generate(5, (i) {
+      final date = now.add(Duration(days: i));
+      final weekday = i == 0 ? 'Today' : DateFormat('EEE').format(date);
+      final dayNum = DateFormat('d').format(date);
+      final month = DateFormat('MMM').format(date);
+      return ScheduleDayOption(
+        weekdayLabel: weekday,
+        dayNumber: dayNum,
+        summaryLabel: '$weekday, $dayNum $month',
+      );
+    });
+  }
 
   final List<int> hours = List<int>.generate(12, (i) => i + 1);
   final List<String> minutes = const ['00', '15', '30', '45'];
   final List<String> periods = const ['AM', 'PM'];
 
-  int _selectedDayIndex = 1; // Tue 1
+  int _selectedDayIndex = 0;
   int get selectedDayIndex => _selectedDayIndex;
 
   int _selectedHourIndex = 7; // 8

@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/booking_flow/view_model/cancel_ride_view_model.dart';
 import 'package:zipo_user/features/main_Screen/view/main_screen.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class CancelRideScreen extends StatefulWidget {
@@ -297,28 +298,41 @@ class _CancelRideScreenState extends State<CancelRideScreen> {
         borderRadius: BorderRadius.circular(27.r),
         child: InkWell(
           borderRadius: BorderRadius.circular(27.r),
-          onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Ride cancelled · ${vm.selectedReason}'),
-                backgroundColor: AppColors().colorEA4335,
-              ),
-            );
-            Navigator.pushNamedAndRemoveUntil(
-              context,
-              MainScreen.routeName,
-              (route) => false,
-            );
-          },
+          onTap: vm.isLoading
+              ? null
+              : () async {
+                  final msg = await vm.cancelRide(
+                    onError: (e) => showToast(e),
+                  );
+                  if (msg != null && context.mounted) {
+                    showToast(msg);
+                    Navigator.pushNamedAndRemoveUntil(
+                      context,
+                      MainScreen.routeName,
+                      (route) => false,
+                    );
+                  }
+                },
           child: Center(
-            child: Text(
-              'Cancel ride',
-              style: TextStyle(
-                color: AppColors().colorEA4335,
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            child: vm.isLoading
+                ? SizedBox(
+                    width: 22.r,
+                    height: 22.r,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppColors().colorEA4335,
+                      ),
+                    ),
+                  )
+                : Text(
+                    'Cancel ride',
+                    style: TextStyle(
+                      color: AppColors().colorEA4335,
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
           ),
         ),
       ),

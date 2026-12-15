@@ -1,6 +1,6 @@
 {
-    "name": "XLIV GO",
-    "short_name": "XLIV GO",
+    "name": "XLIV GO user",
+    "short_name": "XLIV GO user",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

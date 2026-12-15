@@ -17,16 +17,15 @@ class AccountViewModel extends ViewModel {
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
-  String get userName =>
-      (_profile?.fullName.trim().isNotEmpty ?? false)
-          ? _profile!.fullName.trim()
-          : 'User';
+  String get userName => _profile?.fullName.trim() ?? '';
 
   String get userInitial =>
-      userName.isNotEmpty ? userName[0].toUpperCase() : 'U';
+      userName.isNotEmpty ? userName[0].toUpperCase() : '';
 
   String get ratingText =>
-      '${(_profile?.rating.trim().isNotEmpty ?? false) ? _profile!.rating.trim() : '5.00'} rating';
+      (_profile?.rating.trim().isNotEmpty ?? false)
+          ? '${_profile!.rating.trim()} rating'
+          : '';
 
   String? get profilePhoto => _profile?.profilePhoto;
 

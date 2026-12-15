@@ -1,8 +1,10 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/profile/view_model/edit_profile_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 import 'package:zipo_user/widgets/app_custom_text_field.dart';
 
@@ -22,6 +24,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void initState() {
     super.initState();
     _viewModel = EditProfileViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchProfile(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -117,13 +122,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 children: [
                                   SizedBox(height: 32.h),
                                   _topBar(context),
+                                  if (vm.isLoading) ...[
+                                    SizedBox(height: 12.h),
+                                    LinearProgressIndicator(
+                                      color: AppColors().color5B3DF5,
+                                      backgroundColor: AppColors().colorECE8FF,
+                                      minHeight: 3,
+                                    ),
+                                  ],
                                   SizedBox(height: 26.h),
                                   Center(child: _avatarPicker(vm)),
                                   SizedBox(height: 28.h),
                                   CustomTextField(
                                     padding: EdgeInsets.zero,
                                     label: 'Full name',
-                                    hint: 'Alex Morgan',
+                                    hint: 'Full name',
                                     controller: vm.fullNameController,
                                     textCapitalization:
                                         TextCapitalization.words,
@@ -220,7 +233,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   CustomTextField(
                                     padding: EdgeInsets.only(top: 16.h),
                                     label: 'Email',
-                                    hint: 'alex.morgan@email.com',
+                                    hint: 'Email address',
                                     controller: vm.emailController,
                                     kbType: TextInputType.emailAddress,
                                     validator: vm.validateEmail,
@@ -351,6 +364,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Widget _avatarPicker(EditProfileViewModel vm) {
+    final photoUrl = vm.profilePhotoUrl;
+    final hasNetworkPhoto =
+        vm.profileImage == null && photoUrl != null && photoUrl.trim().isNotEmpty;
+
     return GestureDetector(
       onTap: vm.pickProfilePhoto,
       child: Stack(
@@ -370,16 +387,33 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   : null,
             ),
             alignment: Alignment.center,
-            child: vm.profileImage == null
-                ? Text(
-                    vm.userInitial,
-                    style: TextStyle(
-                      color: AppColors().colorWhite,
-                      fontSize: 34.sp,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  )
-                : null,
+            child: vm.profileImage != null
+                ? null
+                : hasNetworkPhoto
+                    ? ClipOval(
+                        child: CachedNetworkImage(
+                          imageUrl: photoUrl,
+                          width: 88.r,
+                          height: 88.r,
+                          fit: BoxFit.cover,
+                          errorWidget: (_, __, ___) => Text(
+                            vm.userInitial,
+                            style: TextStyle(
+                              color: AppColors().colorWhite,
+                              fontSize: 34.sp,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      )
+                    : Text(
+                        vm.userInitial,
+                        style: TextStyle(
+                          color: AppColors().colorWhite,
+                          fontSize: 34.sp,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
           ),
           Positioned(
             right: -2.w,
@@ -427,26 +461,44 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(27.r),
-            onTap: () {
-              if (vm.validateForm()) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: const Text('Profile updated'),
-                    backgroundColor: AppColors().color10B981,
-                  ),
-                );
-                if (Navigator.canPop(context)) Navigator.pop(context);
-              }
-            },
+            onTap: vm.isSaving
+                ? null
+                : () async {
+                    if (!vm.validateForm()) return;
+                    FocusScope.of(context).unfocus();
+                    final updated = await vm.saveProfile(
+                      onError: (msg) => showToast(msg),
+                    );
+                    if (updated != null && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: const Text('Profile updated'),
+                          backgroundColor: AppColors().color10B981,
+                        ),
+                      );
+                      if (Navigator.canPop(context)) Navigator.pop(context);
+                    }
+                  },
             child: Center(
-              child: Text(
-                'Save changes',
-                style: TextStyle(
-                  color: AppColors().colorWhite,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: vm.isSaving
+                  ? SizedBox(
+                      width: 22.r,
+                      height: 22.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors().colorWhite,
+                        ),
+                      ),
+                    )
+                  : Text(
+                      'Save changes',
+                      style: TextStyle(
+                        color: AppColors().colorWhite,
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
         ),

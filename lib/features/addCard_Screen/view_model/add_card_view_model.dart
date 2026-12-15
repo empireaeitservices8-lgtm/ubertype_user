@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:zipo_user/features/booking_flow/repository/booking_repository.dart';
 import 'package:zipo_user/providers/view_model.dart';
 
 class AddCardViewModel extends ViewModel {
+  final BookingRepository _repository;
+
+  AddCardViewModel({BookingRepository? repository})
+      : _repository = repository ?? BookingRepository();
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
   final TextEditingController cardNumberController = TextEditingController();
   final TextEditingController expiryController = TextEditingController();
@@ -23,7 +28,7 @@ class AddCardViewModel extends ViewModel {
 
   String get displayCardNumber {
     final digits = cardNumberController.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.isEmpty) return '•••• •••• •••• 4821';
+    if (digits.isEmpty) return '•••• •••• •••• ••••';
     if (digits.length <= 4) {
       return '•••• •••• •••• ${digits.padRight(4, '•')}';
     }
@@ -33,12 +38,12 @@ class AddCardViewModel extends ViewModel {
 
   String get displayHolderName {
     final name = nameController.text.trim();
-    return name.isEmpty ? 'ALEX MORGAN' : name.toUpperCase();
+    return name.isEmpty ? 'CARDHOLDER NAME' : name.toUpperCase();
   }
 
   String get displayExpiry {
     final exp = expiryController.text.trim();
-    return exp.isEmpty ? '08/28' : exp;
+    return exp.isEmpty ? 'MM/YY' : exp;
   }
 
   String? validateCardNumber(String? value) {
@@ -72,6 +77,57 @@ class AddCardViewModel extends ViewModel {
 
   bool validateForm() {
     return formKey.currentState?.validate() ?? false;
+  }
+
+  String _detectBrand(String digits) {
+    if (digits.startsWith('4')) return 'Visa';
+    if (digits.startsWith('5')) return 'Mastercard';
+    if (digits.startsWith('3')) return 'Amex';
+    if (digits.startsWith('6')) return 'RuPay';
+    return 'Visa';
+  }
+
+  Future<bool> saveCard({ValueChanged<String>? onError}) async {
+    if (isLoading) return false;
+    final digits = cardNumberController.text.replaceAll(RegExp(r'\D'), '');
+    final last4 = digits.length >= 4 ? digits.substring(digits.length - 4) : digits;
+    final expParts = expiryController.text.trim().split('/');
+    final expMonth = expParts.isNotEmpty ? (int.tryParse(expParts[0]) ?? 1) : 1;
+    final rawYear = expParts.length > 1 ? (int.tryParse(expParts[1]) ?? 28) : 28;
+    final expYear = rawYear < 100 ? 2000 + rawYear : rawYear;
+
+    isLoading = true;
+    bool errorHandled = false;
+    try {
+      bool ok = false;
+      await _repository.addPaymentMethod(
+        methodType: 'card',
+        brand: _detectBrand(digits),
+        last4: last4,
+        expiryMonth: expMonth,
+        expiryYear: expYear,
+        cardHolderName: nameController.text.trim(),
+        isDefault: _saveForFuture,
+        onSuccess: (_) {
+          ok = true;
+        },
+        onError: (err) {
+          errorHandled = true;
+          final msg = err.message.trim().isNotEmpty
+              ? err.message.trim()
+              : 'Failed to save card.';
+          onError?.call(msg);
+        },
+      );
+      return ok;
+    } catch (_) {
+      if (!errorHandled) {
+        onError?.call('Failed to save card.');
+      }
+      return false;
+    } finally {
+      isLoading = false;
+    }
   }
 
   @override

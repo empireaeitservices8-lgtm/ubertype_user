@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/booking_flow/view/confirm_pickup_screen.dart';
 import 'package:zipo_user/features/profile/view_model/saved_places_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 import 'package:zipo_user/widgets/app_custom_text_field.dart';
 
@@ -23,6 +24,9 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
   void initState() {
     super.initState();
     _viewModel = SavedPlacesViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchSavedPlaces(onError: (msg) => showToast(msg));
+    });
   }
 
   @override
@@ -159,13 +163,17 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                         color: Colors.transparent,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(26.r),
-                          onTap: () {
+                          onTap: () async {
                             if (formKey.currentState?.validate() ?? false) {
-                              vm.addPlace(
+                              final saved = await vm.addPlace(
                                 label: labelCtrl.text,
                                 address: addressCtrl.text,
+                                onError: (msg) => showToast(msg),
                               );
-                              Navigator.pop(sheetCtx);
+                              if (saved && sheetCtx.mounted) {
+                                showToast('Place saved');
+                                Navigator.pop(sheetCtx);
+                              }
                             }
                           },
                           child: Center(
@@ -205,41 +213,69 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
           body: SafeArea(
             child: Consumer<SavedPlacesViewModel>(
               builder: (context, vm, _) {
-                return SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  padding: EdgeInsets.symmetric(horizontal: 20.w),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(height: 32.h),
-                      _topBar(context),
-                      SizedBox(height: 22.h),
-                      Text(
-                        'Book faster with your favourite places',
-                        style: TextStyle(
-                          color: AppColors().color767389,
-                          fontSize: 13.sp,
+                return RefreshIndicator(
+                  color: AppColors().color5B3DF5,
+                  onRefresh: () =>
+                      vm.fetchSavedPlaces(onError: (msg) => showToast(msg)),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: ClampingScrollPhysics(),
+                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 20.w),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(height: 32.h),
+                        _topBar(context),
+                        if (vm.isLoading) ...[
+                          SizedBox(height: 12.h),
+                          LinearProgressIndicator(
+                            color: AppColors().color5B3DF5,
+                            backgroundColor: AppColors().colorECE8FF,
+                            minHeight: 3,
+                          ),
+                        ],
+                        SizedBox(height: 22.h),
+                        Text(
+                          'Book faster with your favourite places',
+                          style: TextStyle(
+                            color: AppColors().color767389,
+                            fontSize: 13.sp,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 14.h),
-                      ...List.generate(vm.savedPlaces.length, (index) {
-                        final place = vm.savedPlaces[index];
-                        return Column(
-                          children: [
-                            _placeRow(
-                              context: context,
-                              place: place,
-                              isSaved: true,
-                            ),
-                            if (index < vm.savedPlaces.length - 1)
-                              Divider(
-                                height: 1,
-                                indent: 56.w,
-                                color: AppColors().colorE5E3EE,
+                        SizedBox(height: 14.h),
+                        if (!vm.isLoading && vm.savedPlaces.isEmpty)
+                          Padding(
+                            padding: EdgeInsets.symmetric(vertical: 20.h),
+                            child: Center(
+                              child: Text(
+                                vm.errorMessage ?? 'No saved places yet',
+                                style: TextStyle(
+                                  color: AppColors().color767389,
+                                  fontSize: 13.sp,
+                                ),
                               ),
-                          ],
-                        );
-                      }),
+                            ),
+                          )
+                        else
+                          ...List.generate(vm.savedPlaces.length, (index) {
+                            final place = vm.savedPlaces[index];
+                            return Column(
+                              children: [
+                                _placeRow(
+                                  context: context,
+                                  place: place,
+                                  isSaved: true,
+                                ),
+                                if (index < vm.savedPlaces.length - 1)
+                                  Divider(
+                                    height: 1,
+                                    indent: 56.w,
+                                    color: AppColors().colorE5E3EE,
+                                  ),
+                              ],
+                            );
+                          }),
                       SizedBox(height: 20.h),
                       SizedBox(
                         width: double.infinity,
@@ -272,38 +308,41 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
                           ),
                         ),
                       ),
-                      SizedBox(height: 26.h),
-                      Text(
-                        'Recent',
-                        style: TextStyle(
-                          color: AppColors().color14112B,
-                          fontSize: 15.sp,
-                          fontWeight: FontWeight.w700,
+                      if (vm.recentPlaces.isNotEmpty) ...[
+                        SizedBox(height: 26.h),
+                        Text(
+                          'Recent',
+                          style: TextStyle(
+                            color: AppColors().color14112B,
+                            fontSize: 15.sp,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 8.h),
-                      ...List.generate(vm.recentPlaces.length, (index) {
-                        final place = vm.recentPlaces[index];
-                        return Column(
-                          children: [
-                            _placeRow(
-                              context: context,
-                              place: place,
-                              isSaved: false,
-                            ),
-                            if (index < vm.recentPlaces.length - 1)
-                              Divider(
-                                height: 1,
-                                indent: 56.w,
-                                color: AppColors().colorE5E3EE,
+                        SizedBox(height: 8.h),
+                        ...List.generate(vm.recentPlaces.length, (index) {
+                          final place = vm.recentPlaces[index];
+                          return Column(
+                            children: [
+                              _placeRow(
+                                context: context,
+                                place: place,
+                                isSaved: false,
                               ),
-                          ],
-                        );
-                      }),
+                              if (index < vm.recentPlaces.length - 1)
+                                Divider(
+                                  height: 1,
+                                  indent: 56.w,
+                                  color: AppColors().colorE5E3EE,
+                                ),
+                            ],
+                          );
+                        }),
+                      ],
                       SizedBox(height: 24.h),
                     ],
                   ),
-                );
+                ),
+              );
               },
             ),
           ),

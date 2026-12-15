@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:zipo_user/features/booking_flow/view/choose_ride_screen.dart';
 import 'package:zipo_user/features/booking_flow/view_model/confirm_pickup_view_model.dart';
+import 'package:zipo_user/utils/app_build_methods.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class ConfirmPickupScreen extends StatefulWidget {
@@ -22,6 +23,9 @@ class _ConfirmPickupScreenState extends State<ConfirmPickupScreen> {
   void initState() {
     super.initState();
     _viewModel = ConfirmPickupViewModel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewModel.fetchNearbyDrivers(onError: (msg) => showToast(msg));
+    });
   }
 
   @override

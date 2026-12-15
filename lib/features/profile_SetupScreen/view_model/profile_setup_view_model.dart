@@ -6,6 +6,7 @@ import 'package:zipo_user/features/profile_SetupScreen/model/complete_profile_re
 import 'package:zipo_user/features/profile_SetupScreen/repository/profile_setup_repository.dart';
 import 'package:zipo_user/helpers/sp_helper.dart';
 import 'package:zipo_user/providers/view_model.dart';
+import 'package:zipo_user/services/fcm_service.dart';
 import 'package:zipo_user/utils/sp_keys.dart' as sp_keys;
 
 class ProfileSetupViewModel extends ViewModel {
@@ -89,18 +90,23 @@ class ProfileSetupViewModel extends ViewModel {
   }
 
   Future<CompleteProfileResponse?> completeProfile({
+    String fcmToken = '',
     ValueChanged<String>? onError,
   }) async {
     if (isLoading) return null;
     isLoading = true;
     bool errorHandled = false;
     try {
+      final resolvedFcmToken = fcmToken.trim().isNotEmpty
+          ? fcmToken.trim()
+          : await FcmService.instance.getToken();
       CompleteProfileResponse? result;
       await _repository.completeProfile(
         firstName: firstNameController.text.trim(),
         lastName: lastNameController.text.trim(),
         email: emailController.text.trim(),
         acceptedTerms: _agreedToTerms,
+        fcmToken: resolvedFcmToken,
         onSuccess: (value) {
           result = value;
         },

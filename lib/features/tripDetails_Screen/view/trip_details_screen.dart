@@ -342,7 +342,11 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     return InkWell(
       borderRadius: BorderRadius.circular(14.r),
       onTap: () {
-        Navigator.pushNamed(context, ReceiptScreen.routeName);
+        Navigator.pushNamed(
+          context,
+          ReceiptScreen.routeName,
+          arguments: trip.id,
+        );
       },
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: 8.h),
