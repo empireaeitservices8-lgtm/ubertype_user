@@ -23,6 +23,7 @@ class _TripInProgressScreenState extends State<TripInProgressScreen>
     with SingleTickerProviderStateMixin {
   late final TripInProgressViewModel _viewModel;
   late final AnimationController _tripController;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
@@ -35,24 +36,32 @@ class _TripInProgressScreenState extends State<TripInProgressScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _viewModel.startPolling(
+        onTripCompleted: _goToTripComplete,
         onStatusUpdate: (ride) {
-          if (!mounted) return;
+          if (!mounted || _hasNavigated) return;
           if (ride.isCancelled) {
+            _hasNavigated = true;
             _viewModel.stopPolling();
             BookingSession.instance.resetRide();
             showToast('Ride was cancelled');
             if (Navigator.canPop(context)) Navigator.pop(context);
           } else if (ride.isCompleted) {
-            _viewModel.stopPolling();
-            Navigator.pushReplacementNamed(
-              context,
-              TripCompleteScreen.routeName,
-            );
+            _goToTripComplete();
           }
         },
         onError: (msg) => showToast(msg),
       );
     });
+  }
+
+  void _goToTripComplete() {
+    if (!mounted || _hasNavigated) return;
+    _hasNavigated = true;
+    _viewModel.stopPolling();
+    Navigator.pushReplacementNamed(
+      context,
+      TripCompleteScreen.routeName,
+    );
   }
 
   @override

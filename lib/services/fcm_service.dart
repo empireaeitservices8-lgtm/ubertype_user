@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
 import 'package:zipo_user/helpers/sp_helper.dart';
 import 'package:zipo_user/utils/sp_keys.dart' as sp_keys;
 
@@ -12,7 +13,7 @@ import 'package:zipo_user/utils/sp_keys.dart' as sp_keys;
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
     if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp();
+      await FcmService.ensureFirebaseInitialized();
     }
   } catch (e) {
     debugPrint('[FCM] Background init error: $e');
@@ -34,53 +35,150 @@ class FcmService {
   static const String channelDescription =
       'Ride updates, driver alerts, and account notifications';
 
+  static const FirebaseOptions _androidFallbackOptions = FirebaseOptions(
+    apiKey: 'AIzaSyAVstzAZxwX13XWmL-mJ3cstbuPiFh57WU',
+    appId: '1:27311549608:android:b0ba197183f5a650d0a69d',
+    messagingSenderId: '27311549608',
+    projectId: 'xliv-go',
+    storageBucket: 'xliv-go.firebasestorage.app',
+  );
+
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
-  bool _initialized = false;
-  bool _firebaseAvailable = false;
+  bool _listenersRegistered = false;
+  bool _localNotifInitialized = false;
   String? _cachedToken;
   StreamSubscription<String>? _tokenRefreshSub;
+  final StreamController<RemoteMessage> _messageController =
+      StreamController<RemoteMessage>.broadcast();
 
-  /// Initializes Firebase, notification channels, permissions, and message
-  /// listeners. Fails safely without throwing if Firebase config is absent.
-  Future<void> initialize() async {
-    if (_initialized) return;
-    _initialized = true;
+  /// Broadcast stream of incoming foreground or tapped FCM messages.
+  Stream<RemoteMessage> get onMessageStream => _messageController.stream;
 
+  static ({String status, String event, String title, String body})
+      _notificationMeta(RemoteMessage message) {
+    return (
+      status: (message.data['status'] ?? message.data['ride_status'] ?? '')
+          .toString()
+          .toLowerCase(),
+      event: (message.data['event'] ?? message.data['type'] ?? '')
+          .toString()
+          .toLowerCase(),
+      title: (message.notification?.title ?? message.data['title'] ?? '')
+          .toString()
+          .toLowerCase(),
+      body: (message.notification?.body ?? message.data['body'] ?? '')
+          .toString()
+          .toLowerCase(),
+    );
+  }
+
+  /// Extracts an optional ride ID from a push notification payload.
+  static int? extractRideId(RemoteMessage message) {
+    return int.tryParse(
+      (message.data['ride_id'] ?? message.data['ride'] ?? '').toString(),
+    );
+  }
+
+  /// Returns true when the push notification indicates the driver arrived.
+  static bool isDriverArrivedNotification(RemoteMessage message) {
+    final m = _notificationMeta(message);
+    return m.status == 'arrived' ||
+        m.status == 'driver_arrived' ||
+        m.status == 'at_pickup' ||
+        m.event.contains('arrived') ||
+        m.title.contains('arrived') ||
+        m.body.contains('arrived');
+  }
+
+  /// Returns true when the push notification indicates the trip has started.
+  static bool isTripStartedNotification(RemoteMessage message) {
+    final m = _notificationMeta(message);
+    return m.status == 'in_progress' ||
+        m.status == 'started' ||
+        m.status == 'trip_started' ||
+        m.status == 'ride_started' ||
+        m.status == 'ongoing' ||
+        m.event.contains('started') ||
+        m.event.contains('in_progress') ||
+        m.title.contains('started') ||
+        m.title.contains('in progress') ||
+        m.body.contains('started') ||
+        m.body.contains('in progress');
+  }
+
+  /// Returns true when the push notification indicates the trip is completed.
+  static bool isTripCompletedNotification(RemoteMessage message) {
+    final m = _notificationMeta(message);
+    return m.status == 'completed' ||
+        m.status == 'finished' ||
+        m.status == 'trip_completed' ||
+        m.status == 'ride_completed' ||
+        m.event.contains('completed') ||
+        m.event.contains('finished') ||
+        m.title.contains('completed') ||
+        m.title.contains('trip complete') ||
+        m.title.contains('ride complete') ||
+        m.body.contains('completed') ||
+        m.body.contains('trip complete') ||
+        m.body.contains('ride complete');
+  }
+
+  /// Ensures Firebase Core is initialized, falling back to Android options
+  /// from google-services.json if native XML resources are unavailable.
+  static Future<bool> ensureFirebaseInitialized() async {
+    if (Firebase.apps.isNotEmpty) return true;
     try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp();
+      await Firebase.initializeApp();
+      return Firebase.apps.isNotEmpty;
+    } catch (e) {
+      debugPrint('[FCM] Default Firebase.initializeApp() failed: $e');
+    }
+
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await Firebase.initializeApp(options: _androidFallbackOptions);
+        return Firebase.apps.isNotEmpty;
+      } catch (e) {
+        debugPrint('[FCM] Fallback Firebase.initializeApp() failed: $e');
       }
-      _firebaseAvailable = true;
-    } catch (e) {
-      debugPrint('[FCM] Firebase.initializeApp failed: $e');
-      return;
+    }
+    return Firebase.apps.isNotEmpty;
+  }
+
+  /// Initializes Firebase, notification channels, listeners, and warms up the
+  /// FCM token. Does not prompt runtime UI dialogs before runApp().
+  Future<void> initialize() async {
+    final ready = await ensureFirebaseInitialized();
+    if (!ready) return;
+
+    if (!_listenersRegistered) {
+      _listenersRegistered = true;
+      try {
+        FirebaseMessaging.onBackgroundMessage(
+          firebaseMessagingBackgroundHandler,
+        );
+      } catch (e) {
+        debugPrint('[FCM] onBackgroundMessage registration failed: $e');
+      }
+      await _initLocalNotifications();
+      _listenMessages();
+      _tokenRefreshSub ??=
+          FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
+        _cachedToken = token;
+        await SpHelper.saveString(sp_keys.keyFcmToken, token);
+        debugPrint('[FCM] Token refreshed => $token');
+      });
     }
 
-    try {
-      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-    } catch (e) {
-      debugPrint('[FCM] onBackgroundMessage registration failed: $e');
-    }
-
-    await _initLocalNotifications();
-    await _requestPermission();
-    _listenMessages();
-
-    // Load cached token immediately, then refresh from Firebase.
-    _cachedToken = await SpHelper.getString(sp_keys.keyFcmToken);
-    await refreshToken();
-
-    _tokenRefreshSub ??=
-        FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
-      _cachedToken = token;
-      await SpHelper.saveString(sp_keys.keyFcmToken, token);
-      debugPrint('[FCM] Token refreshed => $token');
-    });
+    _cachedToken ??= await SpHelper.getString(sp_keys.keyFcmToken);
+    unawaited(refreshToken());
   }
 
   Future<void> _initLocalNotifications() async {
+    if (_localNotifInitialized) return;
+    _localNotifInitialized = true;
     try {
       const androidSettings =
           AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -112,7 +210,9 @@ class FcmService {
     }
   }
 
-  Future<void> _requestPermission() async {
+  /// Requests notification permissions once the app UI/Activity is ready.
+  Future<void> requestPermission() async {
+    if (!await ensureFirebaseInitialized()) return;
     try {
       await FirebaseMessaging.instance.requestPermission(
         alert: true,
@@ -137,6 +237,8 @@ class FcmService {
 
   void _listenMessages() {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      _handleIncomingMessage(message);
+
       final title =
           message.notification?.title ?? message.data['title']?.toString();
       final body =
@@ -170,19 +272,42 @@ class FcmService {
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       debugPrint('[FCM] Notification opened app: ${message.data}');
+      _handleIncomingMessage(message);
+    });
+
+    FirebaseMessaging.instance.getInitialMessage().then((message) {
+      if (message != null) {
+        _handleIncomingMessage(message);
+      }
     });
   }
 
-  /// Fetches the current FCM token, falling back to cached storage or empty
-  /// string if unavailable. Never throws.
-  Future<String> getToken() async {
-    if (!_initialized) {
-      await initialize();
+  void _handleIncomingMessage(RemoteMessage message) {
+    debugPrint(
+      '[FCM] Message received: ${message.notification?.title} | ${message.data}',
+    );
+    if (isDriverArrivedNotification(message)) {
+      BookingSession.instance.driverArrived = true;
     }
+    if (isTripStartedNotification(message)) {
+      BookingSession.instance.tripStarted = true;
+    }
+    if (isTripCompletedNotification(message)) {
+      BookingSession.instance.tripCompleted = true;
+    }
+    _messageController.add(message);
+  }
+
+  /// Fetches the current FCM token (retrying once on transient errors), falling
+  /// back to cached storage or empty string if unavailable. Never throws.
+  Future<String> getToken() async {
+    await initialize();
+
     if (_cachedToken != null && _cachedToken!.isNotEmpty) {
       return _cachedToken!;
     }
-    final refreshed = await refreshToken();
+
+    final refreshed = await refreshToken(retryOnEmpty: true);
     if (refreshed.isNotEmpty) return refreshed;
 
     final stored = await SpHelper.getString(sp_keys.keyFcmToken);
@@ -190,21 +315,32 @@ class FcmService {
       _cachedToken = stored;
       return stored;
     }
+
+    debugPrint('[FCM] Returning empty fcm_token (unavailable on device)');
     return '';
   }
 
-  Future<String> refreshToken() async {
-    if (!_firebaseAvailable) return '';
-    try {
-      final token = await FirebaseMessaging.instance.getToken();
-      if (token != null && token.isNotEmpty) {
-        _cachedToken = token;
-        await SpHelper.saveString(sp_keys.keyFcmToken, token);
-        debugPrint('[FCM] Token => $token');
-        return token;
+  Future<String> refreshToken({bool retryOnEmpty = false}) async {
+    if (!await ensureFirebaseInitialized()) return '';
+
+    for (int attempt = 0; attempt < (retryOnEmpty ? 2 : 1); attempt++) {
+      try {
+        final token = await FirebaseMessaging.instance
+            .getToken()
+            .timeout(const Duration(seconds: 6));
+        if (token != null && token.isNotEmpty) {
+          _cachedToken = token;
+          await SpHelper.saveString(sp_keys.keyFcmToken, token);
+          debugPrint('[FCM] Token => $token');
+          return token;
+        }
+      } catch (e) {
+        debugPrint('[FCM] getToken attempt ${attempt + 1} failed: $e');
       }
-    } catch (e) {
-      debugPrint('[FCM] getToken failed: $e');
+
+      if (retryOnEmpty && attempt == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
     }
     return '';
   }

@@ -1,11 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:zipo_user/providers/view_model.dart';
 
-class RideCategoryItem {
+enum HomeQuickActionType {
+  bookRide,
+  wallet,
+  safetyToolkit,
+}
+
+class HomeQuickActionItem {
+  final HomeQuickActionType type;
   final String label;
   final IconData icon;
 
-  const RideCategoryItem({required this.label, required this.icon});
+  const HomeQuickActionItem({
+    required this.type,
+    required this.label,
+    required this.icon,
+  });
 }
 
 class QuickPlaceItem {
@@ -16,10 +27,7 @@ class QuickPlaceItem {
 }
 
 class HomeViewModel extends ViewModel {
-  int _selectedRideIndex = 0;
-  int get selectedRideIndex => _selectedRideIndex;
-
-  bool _hasUnreadNotifications = true;
+  bool _hasUnreadNotifications = false;
   bool get hasUnreadNotifications => _hasUnreadNotifications;
 
   String _scheduleLabel = 'Now';
@@ -31,18 +39,23 @@ class HomeViewModel extends ViewModel {
     QuickPlaceItem(label: 'Saved', icon: Icons.favorite_border_rounded),
   ];
 
-  final List<RideCategoryItem> rideCategories = const [
-    RideCategoryItem(label: 'Go', icon: Icons.directions_car_outlined),
-    RideCategoryItem(label: 'Premium', icon: Icons.workspace_premium_outlined),
-    RideCategoryItem(label: 'Auto', icon: Icons.electric_rickshaw_outlined),
-    RideCategoryItem(label: 'Bike', icon: Icons.two_wheeler_outlined),
+  final List<HomeQuickActionItem> quickActions = const [
+    HomeQuickActionItem(
+      type: HomeQuickActionType.bookRide,
+      label: 'Book ride',
+      icon: Icons.directions_car_outlined,
+    ),
+    HomeQuickActionItem(
+      type: HomeQuickActionType.wallet,
+      label: 'Wallet',
+      icon: Icons.account_balance_wallet_outlined,
+    ),
+    HomeQuickActionItem(
+      type: HomeQuickActionType.safetyToolkit,
+      label: 'Safety',
+      icon: Icons.shield_outlined,
+    ),
   ];
-
-  void selectRideCategory(int index) {
-    if (_selectedRideIndex == index) return;
-    _selectedRideIndex = index;
-    notifyListeners();
-  }
 
   void toggleSchedule() {
     _scheduleLabel = _scheduleLabel == 'Now' ? 'Later' : 'Now';

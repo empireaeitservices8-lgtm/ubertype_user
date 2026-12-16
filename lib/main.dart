@@ -24,6 +24,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await FcmService.instance.initialize();
   runApp(const MyApp());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    FcmService.instance.requestPermission();
+  });
 }
 
 class MyApp extends StatelessWidget {

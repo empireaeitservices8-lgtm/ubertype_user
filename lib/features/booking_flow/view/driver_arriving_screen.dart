@@ -24,6 +24,7 @@ class _DriverArrivingScreenState extends State<DriverArrivingScreen>
     with SingleTickerProviderStateMixin {
   late final DriverArrivingViewModel _viewModel;
   late final AnimationController _arrivalController;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
@@ -39,27 +40,42 @@ class _DriverArrivingScreenState extends State<DriverArrivingScreen>
     });
   }
 
+  void _goToTripInProgress() {
+    if (!mounted || _hasNavigated) return;
+    _hasNavigated = true;
+    _viewModel.stopPolling();
+    Navigator.pushReplacementNamed(
+      context,
+      TripInProgressScreen.routeName,
+    );
+  }
+
+  void _goToTripComplete() {
+    if (!mounted || _hasNavigated) return;
+    _hasNavigated = true;
+    _viewModel.stopPolling();
+    Navigator.pushReplacementNamed(
+      context,
+      TripCompleteScreen.routeName,
+    );
+  }
+
   void _startPolling() {
     _viewModel.startPolling(
+      onTripStarted: _goToTripInProgress,
+      onTripCompleted: _goToTripComplete,
       onStatusUpdate: (ride) {
-        if (!mounted) return;
+        if (!mounted || _hasNavigated) return;
         if (ride.isCancelled) {
+          _hasNavigated = true;
           _viewModel.stopPolling();
           BookingSession.instance.resetRide();
           showToast('Ride was cancelled');
           if (Navigator.canPop(context)) Navigator.pop(context);
         } else if (ride.isCompleted) {
-          _viewModel.stopPolling();
-          Navigator.pushReplacementNamed(
-            context,
-            TripCompleteScreen.routeName,
-          );
+          _goToTripComplete();
         } else if (ride.isInProgress) {
-          _viewModel.stopPolling();
-          Navigator.pushReplacementNamed(
-            context,
-            TripInProgressScreen.routeName,
-          );
+          _goToTripInProgress();
         }
       },
       onError: (msg) => showToast(msg),
@@ -216,7 +232,7 @@ class _DriverArrivingScreenState extends State<DriverArrivingScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Driver is on the way',
+                    vm.arrivalHeading,
                     style: TextStyle(
                       color: AppColors().color14112B,
                       fontSize: 20.sp,
@@ -256,7 +272,8 @@ class _DriverArrivingScreenState extends State<DriverArrivingScreen>
                     builder: (_, __) {
                       return FractionallySizedBox(
                         alignment: Alignment.centerLeft,
-                        widthFactor: _arrivalController.value,
+                        widthFactor:
+                            vm.isDriverArrived ? 1.0 : _arrivalController.value,
                         child: Container(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(

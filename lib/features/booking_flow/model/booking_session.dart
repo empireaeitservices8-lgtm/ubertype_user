@@ -23,6 +23,9 @@ class BookingSession {
   String driverEtaText = '';
   String driverPin = '';
   String driverPhone = '';
+  bool driverArrived = false;
+  bool tripStarted = false;
+  bool tripCompleted = false;
 
   int? activeRideId;
 
@@ -35,5 +38,8 @@ class BookingSession {
     driverEtaText = '';
     driverPin = '';
     driverPhone = '';
+    driverArrived = false;
+    tripStarted = false;
+    tripCompleted = false;
   }
 }

@@ -349,6 +349,14 @@ class BookedRideModel {
             s == 'requested');
   }
 
+  bool get isDriverArrived {
+    final s = status.toLowerCase();
+    return s == 'arrived' ||
+        s == 'driver_arrived' ||
+        s == 'at_pickup' ||
+        s == 'waiting_for_rider';
+  }
+
   bool get isInProgress {
     final s = status.toLowerCase();
     return s == 'in_progress' || s == 'started' || s == 'ongoing';

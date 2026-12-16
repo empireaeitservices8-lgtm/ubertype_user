@@ -2,12 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
-import 'package:zipo_user/features/booking_flow/view/confirm_pickup_screen.dart';
-import 'package:zipo_user/features/home_Screen/view_model/home_view_model.dart';
-import 'package:zipo_user/features/notifications_Screen/view/notifications_screen.dart';
-import 'package:zipo_user/features/profile/view/saved_places_screen.dart';
+import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
+import 'package:zipo_user/features/booking_flow/view/finding_driver_screen.dart';
+import 'package:zipo_user/features/booking_flow/view/offers_screen.dart';
+import 'package:zipo_user/features/booking_flow/view/payment_screen.dart';
+import 'package:zipo_user/features/booking_flow/view/safety_toolkit_screen.dart';
 import 'package:zipo_user/features/booking_flow/view/schedule_ride_screen.dart';
 import 'package:zipo_user/features/booking_flow/view/search_destination_screen.dart';
+import 'package:zipo_user/features/home_Screen/view_model/home_view_model.dart';
+import 'package:zipo_user/features/main_Screen/view_model/main_view_model.dart';
+import 'package:zipo_user/features/notifications_Screen/view/notifications_screen.dart';
+import 'package:zipo_user/features/profile/view/help_center_screen.dart';
+import 'package:zipo_user/features/profile/view/saved_places_screen.dart';
+import 'package:zipo_user/features/profile/view/settings_screen.dart';
 import 'package:zipo_user/utils/colors.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -68,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Positioned.fill(
           bottom: -24.h,
           child: CustomPaint(
-            painter: _ZipoMapPainter(),
+            painter: _HomeMapPainter(),
           ),
         ),
         // Floating top bar buttons
@@ -80,9 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _floatingMapButton(
-                  onTap: () {
-                    // TODO: Open drawer or quick menu
-                  },
+                  onTap: () => _showQuickMenu(context),
                   child: Icon(
                     Icons.menu_rounded,
                     color: AppColors().color14112B,
@@ -191,6 +196,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             SizedBox(height: 18.h),
+            if (BookingSession.instance.activeRideId != null) ...[
+              _activeRideBanner(context),
+              SizedBox(height: 16.h),
+            ],
             Text(
               'Where to?',
               style: TextStyle(
@@ -206,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _quickPlacesRow(vm),
             SizedBox(height: 20.h),
             Text(
-              'Ride with Zipo',
+              'Quick actions',
               style: TextStyle(
                 color: AppColors().color14112B,
                 fontSize: 16.sp,
@@ -214,7 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             SizedBox(height: 12.h),
-            _rideCategoriesRow(vm),
+            _quickActionsRow(context, vm),
             SizedBox(height: 18.h),
             _promoBanner(context),
           ],
@@ -312,7 +321,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (place.label == 'Saved') {
                     Navigator.pushNamed(context, SavedPlacesScreen.routeName);
                   } else {
-                    Navigator.pushNamed(context, ConfirmPickupScreen.routeName);
+                    Navigator.pushNamed(
+                      context,
+                      SearchDestinationScreen.routeName,
+                    );
                   }
                 },
                 child: Padding(
@@ -348,53 +360,85 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _rideCategoriesRow(HomeViewModel vm) {
+  Widget _activeRideBanner(BuildContext context) {
+    return Material(
+      color: AppColors().colorECE8FF,
+      borderRadius: BorderRadius.circular(16.r),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16.r),
+        onTap: () {
+          Navigator.pushNamed(context, FindingDriverScreen.routeName);
+        },
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+          child: Row(
+            children: [
+              Icon(
+                Icons.local_taxi_rounded,
+                color: AppColors().color5B3DF5,
+                size: 20.sp,
+              ),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: Text(
+                  'Active ride in progress · Tap to view',
+                  style: TextStyle(
+                    color: AppColors().color14112B,
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors().color5B3DF5,
+                size: 20.sp,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _quickActionsRow(BuildContext context, HomeViewModel vm) {
     return Row(
-      children: List.generate(vm.rideCategories.length, (index) {
-        final item = vm.rideCategories[index];
-        final isSelected = vm.selectedRideIndex == index;
+      children: List.generate(vm.quickActions.length, (index) {
+        final item = vm.quickActions[index];
         return Expanded(
           child: Padding(
             padding: EdgeInsets.only(
-              right: index == vm.rideCategories.length - 1 ? 0 : 10.w,
+              right: index == vm.quickActions.length - 1 ? 0 : 10.w,
             ),
-            child: GestureDetector(
-              onTap: () => vm.selectRideCategory(index),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                padding: EdgeInsets.symmetric(vertical: 14.h),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors().colorECE8FF
-                      : AppColors().colorF6F5F8,
-                  borderRadius: BorderRadius.circular(16.r),
-                  border: Border.all(
-                    color: isSelected
-                        ? AppColors().color5B3DF5
-                        : Colors.transparent,
-                    width: 1.4,
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      item.icon,
-                      color: AppColors().color5B3DF5,
-                      size: 26.sp,
-                    ),
-                    SizedBox(height: 8.h),
-                    Text(
-                      item.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors().color14112B,
-                        fontSize: 12.sp,
-                        fontWeight: FontWeight.w700,
+            child: Material(
+              color: AppColors().colorF6F5F8,
+              borderRadius: BorderRadius.circular(16.r),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16.r),
+                onTap: () => _handleQuickAction(context, item.type),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14.h),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        item.icon,
+                        color: AppColors().color5B3DF5,
+                        size: 24.sp,
                       ),
-                    ),
-                  ],
+                      SizedBox(height: 8.h),
+                      Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors().color14112B,
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -404,10 +448,127 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _handleQuickAction(BuildContext context, HomeQuickActionType type) {
+    switch (type) {
+      case HomeQuickActionType.bookRide:
+        Navigator.pushNamed(context, SearchDestinationScreen.routeName);
+        break;
+      case HomeQuickActionType.wallet:
+        try {
+          context.read<MainViewModel>().setTab(2);
+        } catch (_) {
+          Navigator.pushNamed(context, PaymentScreen.routeName);
+        }
+        break;
+      case HomeQuickActionType.safetyToolkit:
+        Navigator.pushNamed(context, SafetyToolkitScreen.routeName);
+        break;
+    }
+  }
+
+  void _showQuickMenu(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors().colorWhite,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+      ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40.w,
+                height: 4.h,
+                decoration: BoxDecoration(
+                  color: AppColors().colorD7D5E4,
+                  borderRadius: BorderRadius.circular(2.r),
+                ),
+              ),
+              SizedBox(height: 14.h),
+              _menuTile(
+                ctx,
+                icon: Icons.favorite_border_rounded,
+                title: 'Saved places',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.pushNamed(context, SavedPlacesScreen.routeName);
+                },
+              ),
+              _menuTile(
+                ctx,
+                icon: Icons.local_offer_outlined,
+                title: 'Offers & promos',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.pushNamed(context, OffersScreen.routeName);
+                },
+              ),
+              _menuTile(
+                ctx,
+                icon: Icons.shield_outlined,
+                title: 'Safety toolkit',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.pushNamed(context, SafetyToolkitScreen.routeName);
+                },
+              ),
+              _menuTile(
+                ctx,
+                icon: Icons.help_outline_rounded,
+                title: 'Help center',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.pushNamed(context, HelpCenterScreen.routeName);
+                },
+              ),
+              _menuTile(
+                ctx,
+                icon: Icons.settings_outlined,
+                title: 'Settings',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.pushNamed(context, SettingsScreen.routeName);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _menuTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, color: AppColors().color5B3DF5, size: 22.sp),
+      title: Text(
+        title,
+        style: TextStyle(
+          color: AppColors().color14112B,
+          fontSize: 15.sp,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        color: AppColors().color767389,
+        size: 20.sp,
+      ),
+      onTap: onTap,
+    );
+  }
+
   Widget _promoBanner(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+    return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16.r),
         gradient: LinearGradient(
@@ -421,45 +582,62 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.local_offer_outlined,
-            color: AppColors().colorWhite,
-            size: 22.sp,
-          ),
-          SizedBox(width: 14.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16.r),
+          onTap: () {
+            Navigator.pushNamed(context, OffersScreen.routeName);
+          },
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+            child: Row(
               children: [
-                Text(
-                  'Offers & Promos',
-                  style: TextStyle(
-                    color: AppColors().colorWhite,
-                    fontSize: 14.sp,
-                    fontWeight: FontWeight.w700,
+                Icon(
+                  Icons.local_offer_outlined,
+                  color: AppColors().colorWhite,
+                  size: 22.sp,
+                ),
+                SizedBox(width: 14.w),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Offers & Promos',
+                        style: TextStyle(
+                          color: AppColors().colorWhite,
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      SizedBox(height: 2.h),
+                      Text(
+                        'Explore available offers',
+                        style: TextStyle(
+                          color: AppColors().colorWhite.withValues(alpha: 0.85),
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                SizedBox(height: 2.h),
-                Text(
-                  'Explore available offers',
-                  style: TextStyle(
-                    color: AppColors().colorWhite.withValues(alpha: 0.85),
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w500,
-                  ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors().colorWhite,
+                  size: 22.sp,
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _ZipoMapPainter extends CustomPainter {
+class _HomeMapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -518,12 +696,6 @@ class _ZipoMapPainter extends CustomPainter {
       roadPaint..strokeWidth = 11,
     );
 
-    // Nearby dark top-down cars
-    _drawCarMarker(canvas, Offset(w * 0.20, h * 0.37), 0.45);
-    _drawCarMarker(canvas, Offset(w * 0.77, h * 0.46), -0.55);
-    _drawCarMarker(canvas, Offset(w * 0.31, h * 0.80), 1.25);
-    _drawCarMarker(canvas, Offset(w * 0.79, h * 0.76), 0.0);
-
     // User location puck in center
     final center = Offset(w * 0.50, h * 0.60);
     canvas.drawCircle(
@@ -546,31 +718,6 @@ class _ZipoMapPainter extends CustomPainter {
       8.5,
       Paint()..color = AppColors().color5B3DF5,
     );
-  }
-
-  void _drawCarMarker(Canvas canvas, Offset position, double angleRad) {
-    canvas.save();
-    canvas.translate(position.dx, position.dy);
-    canvas.rotate(angleRad);
-
-    final bodyRect = Rect.fromCenter(center: Offset.zero, width: 18, height: 30);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(bodyRect, const Radius.circular(6)),
-      Paint()..color = AppColors().color14112B,
-    );
-
-    // Windshield highlight
-    final glassRect = Rect.fromCenter(
-      center: const Offset(0, -5),
-      width: 11,
-      height: 7,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(glassRect, const Radius.circular(2.5)),
-      Paint()..color = AppColors().colorB9A6FF.withValues(alpha: 0.75),
-    );
-
-    canvas.restore();
   }
 
   @override

@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:zipo_user/features/booking_flow/model/booking_models.dart';
 import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
 import 'package:zipo_user/features/booking_flow/repository/booking_repository.dart';
 import 'package:zipo_user/providers/view_model.dart';
+import 'package:zipo_user/services/fcm_service.dart';
 
 class TripInProgressViewModel extends ViewModel {
   final BookingRepository _repository;
@@ -21,6 +23,7 @@ class TripInProgressViewModel extends ViewModel {
     vehicleAndRating = [s.driverVehicle, s.driverRating]
         .where((e) => e.trim().isNotEmpty)
         .join(' · ');
+    _fcmSub = FcmService.instance.onMessageStream.listen(_onFcmMessage);
   }
 
   String destinationTitle = 'Trip in progress';
@@ -34,12 +37,34 @@ class TripInProgressViewModel extends ViewModel {
   String vehicleAndRating = '';
 
   Timer? _pollTimer;
+  StreamSubscription<RemoteMessage>? _fcmSub;
+  VoidCallback? _onTripCompleted;
   bool _isPollingRequest = false;
+
+  void _onFcmMessage(RemoteMessage message) {
+    if (!FcmService.isTripCompletedNotification(message)) return;
+    final msgRideId = FcmService.extractRideId(message);
+    final activeRideId = BookingSession.instance.activeRideId;
+    if (msgRideId != null && activeRideId != null && msgRideId != activeRideId) {
+      return;
+    }
+
+    BookingSession.instance.tripCompleted = true;
+    stopPolling();
+    _onTripCompleted?.call();
+  }
 
   void startPolling({
     required ValueChanged<BookedRideModel> onStatusUpdate,
+    VoidCallback? onTripCompleted,
     ValueChanged<String>? onError,
   }) {
+    _onTripCompleted = onTripCompleted;
+    if (BookingSession.instance.tripCompleted) {
+      stopPolling();
+      onTripCompleted?.call();
+      return;
+    }
     _pollTimer?.cancel();
     fetchRideDetails(onError: onError, onStatusUpdate: onStatusUpdate);
     _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
@@ -105,6 +130,7 @@ class TripInProgressViewModel extends ViewModel {
 
   @override
   void dispose() {
+    _fcmSub?.cancel();
     stopPolling();
     super.dispose();
   }
