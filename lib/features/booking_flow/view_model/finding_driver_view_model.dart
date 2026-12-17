@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:zipo_user/features/booking_flow/model/booking_models.dart';
 import 'package:zipo_user/features/booking_flow/model/booking_session.dart';
 import 'package:zipo_user/features/booking_flow/repository/booking_repository.dart';
 import 'package:zipo_user/providers/view_model.dart';
+import 'package:zipo_user/services/fcm_service.dart';
 
 class FindingDriverViewModel extends ViewModel {
   final BookingRepository _repository;
@@ -19,6 +21,7 @@ class FindingDriverViewModel extends ViewModel {
       if (session.pickupAddress.isNotEmpty) session.pickupAddress,
     ].join(' · ');
     fare = session.estimatedFare;
+    _fcmSub = FcmService.instance.onMessageStream.listen(_onFcmMessage);
   }
 
   String rideName = '';
@@ -39,14 +42,44 @@ class FindingDriverViewModel extends ViewModel {
   bool get isCancelling => _isCancelling;
 
   Timer? _pollTimer;
+  StreamSubscription<RemoteMessage>? _fcmSub;
+  ValueChanged<BookedRideModel>? _onDriverAssigned;
+  VoidCallback? _onCancelled;
+  ValueChanged<String>? _onError;
   bool _isPollingRequest = false;
   bool _isFetchingNearby = false;
+
+  void _onFcmMessage(RemoteMessage message) {
+    final msgRideId = FcmService.extractRideId(message);
+    final activeRideId = BookingSession.instance.activeRideId;
+    if ((activeRideId == null || activeRideId <= 0) &&
+        msgRideId != null &&
+        msgRideId > 0) {
+      BookingSession.instance.activeRideId = msgRideId;
+    } else if (msgRideId != null &&
+        activeRideId != null &&
+        msgRideId != activeRideId) {
+      return;
+    }
+
+    if (_onDriverAssigned != null && _onCancelled != null) {
+      _checkStatus(
+        force: true,
+        onDriverAssigned: _onDriverAssigned!,
+        onCancelled: _onCancelled!,
+        onError: _onError,
+      );
+    }
+  }
 
   void startPolling({
     required ValueChanged<BookedRideModel> onDriverAssigned,
     required VoidCallback onCancelled,
     ValueChanged<String>? onError,
   }) {
+    _onDriverAssigned = onDriverAssigned;
+    _onCancelled = onCancelled;
+    _onError = onError;
     _pollTimer?.cancel();
     fetchNearbyDrivers(
       onDriverAssigned: onDriverAssigned,
@@ -188,11 +221,12 @@ class FindingDriverViewModel extends ViewModel {
   }
 
   Future<void> _checkStatus({
+    bool force = false,
     required ValueChanged<BookedRideModel> onDriverAssigned,
     required VoidCallback onCancelled,
     ValueChanged<String>? onError,
   }) async {
-    if (_isPollingRequest || _isCancelling) return;
+    if ((!force && _isPollingRequest) || _isCancelling) return;
     final rideId = BookingSession.instance.activeRideId;
     if (rideId == null || rideId <= 0) return;
 
@@ -225,6 +259,10 @@ class FindingDriverViewModel extends ViewModel {
               ..driverName = ride.driverName
               ..driverVehicle = ride.vehicleInfo
               ..driverRating = ride.ratingAndTrips
+              ..driverPin = ride.pinCode
+              ..driverEtaText = ride.etaText
+              ..driverPhone = ride.driverPhone
+              ..driverArrived = ride.isDriverArrived
               ..paymentMethodLabel = ride.paymentMethod
               ..estimatedFare = ride.fare;
             onDriverAssigned(ride);
@@ -303,6 +341,7 @@ class FindingDriverViewModel extends ViewModel {
 
   @override
   void dispose() {
+    _fcmSub?.cancel();
     stopPolling();
     super.dispose();
   }

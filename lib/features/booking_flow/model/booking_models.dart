@@ -305,11 +305,14 @@ class RideOption {
 class BookedRideModel {
   final int id;
   final String status;
+  final String statusLabel;
+  final bool driverArrivedFlag;
   final bool hasDriver;
   final String etaText;
   final String pinCode;
   final String driverName;
   final String driverInitial;
+  final String driverPhone;
   final String ratingAndTrips;
   final String vehicleInfo;
   final String pickupAddress;
@@ -323,11 +326,14 @@ class BookedRideModel {
   const BookedRideModel({
     required this.id,
     required this.status,
+    this.statusLabel = '',
+    this.driverArrivedFlag = false,
     required this.hasDriver,
     required this.etaText,
     required this.pinCode,
     required this.driverName,
     required this.driverInitial,
+    this.driverPhone = '',
     required this.ratingAndTrips,
     required this.vehicleInfo,
     required this.pickupAddress,
@@ -351,7 +357,8 @@ class BookedRideModel {
 
   bool get isDriverArrived {
     final s = status.toLowerCase();
-    return s == 'arrived' ||
+    return driverArrivedFlag ||
+        s == 'arrived' ||
         s == 'driver_arrived' ||
         s == 'at_pickup' ||
         s == 'waiting_for_rider';
@@ -396,14 +403,28 @@ class BookedRideModel {
     final etaRaw = json['eta_minutes'] ?? json['duration_min'];
     final etaMin = etaRaw is num ? etaRaw.toInt() : int.tryParse('$etaRaw') ?? 0;
     final status = (json['status'] ?? 'searching').toString().trim();
+    final statusLabel = (json['status_label'] ?? '').toString().trim();
+    final rawArrived = json['is_driver_arrived'];
+    final driverArrivedFlag = rawArrived == true ||
+        rawArrived?.toString().toLowerCase() == 'true';
+    final sLower = status.toLowerCase();
+    final arrived = driverArrivedFlag ||
+        sLower == 'arrived' ||
+        sLower == 'driver_arrived' ||
+        sLower == 'at_pickup' ||
+        sLower == 'waiting_for_rider';
 
     final distRaw = (json['distance_km'] ?? '').toString().trim();
 
-    final etaText = etaMin > 0
-        ? 'Arriving in $etaMin min'
-        : (status.isNotEmpty
-            ? '${status[0].toUpperCase()}${status.substring(1).replaceAll('_', ' ')}'
-            : '');
+    final etaText = arrived
+        ? (statusLabel.isNotEmpty ? statusLabel : 'Driver arrived')
+        : etaMin > 0
+            ? 'Arriving in $etaMin min'
+            : (statusLabel.isNotEmpty
+                ? statusLabel
+                : (status.isNotEmpty
+                    ? '${status[0].toUpperCase()}${status.substring(1).replaceAll('_', ' ')}'
+                    : ''));
 
     final cat = json['vehicle_category'] is Map
         ? json['vehicle_category'] as Map
@@ -412,11 +433,17 @@ class BookedRideModel {
     return BookedRideModel(
       id: (json['id'] as num?)?.toInt() ?? 0,
       status: status,
+      statusLabel: statusLabel,
+      driverArrivedFlag: driverArrivedFlag,
       hasDriver: hasDriver,
       etaText: etaText,
       pinCode: pinRaw.isNotEmpty ? 'PIN $pinRaw' : '',
       driverName: driverName,
       driverInitial: driverName.isNotEmpty ? driverName[0].toUpperCase() : 'D',
+      driverPhone:
+          (driver?['phone'] ?? driver?['phone_number'] ?? json['driver_phone'] ?? '')
+              .toString()
+              .trim(),
       ratingAndTrips: ratingAndTrips,
       vehicleInfo: vehicle,
       pickupAddress: (json['pickup_address'] ?? '').toString().trim(),
@@ -427,6 +454,7 @@ class BookedRideModel {
               .toString()
               .trim(),
       rideName: (cat?['name'] ??
+              driver?['vehicle_category'] ??
               json['category'] ??
               json['vehicle_category_name'] ??
               '')

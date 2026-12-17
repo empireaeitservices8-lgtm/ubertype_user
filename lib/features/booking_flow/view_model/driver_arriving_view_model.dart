@@ -48,43 +48,57 @@ class DriverArrivingViewModel extends ViewModel {
 
   Timer? _pollTimer;
   StreamSubscription<RemoteMessage>? _fcmSub;
+  ValueChanged<BookedRideModel>? _onStatusUpdate;
   VoidCallback? _onTripStarted;
   VoidCallback? _onTripCompleted;
   bool _isPollingRequest = false;
 
-  void _onFcmMessage(RemoteMessage message) {
+  Future<void> _onFcmMessage(RemoteMessage message) async {
     final msgRideId = FcmService.extractRideId(message);
     final activeRideId = BookingSession.instance.activeRideId;
-    if (msgRideId != null && activeRideId != null && msgRideId != activeRideId) {
+    if ((activeRideId == null || activeRideId <= 0) &&
+        msgRideId != null &&
+        msgRideId > 0) {
+      BookingSession.instance.activeRideId = msgRideId;
+    } else if (msgRideId != null &&
+        activeRideId != null &&
+        msgRideId != activeRideId) {
       return;
     }
 
-    if (FcmService.isTripCompletedNotification(message)) {
+    final isCompleted = FcmService.isTripCompletedNotification(message);
+    final isStarted = FcmService.isTripStartedNotification(message);
+    final isArrived = FcmService.isDriverArrivedNotification(message);
+
+    if (isArrived) {
+      _markDriverArrived();
+    }
+
+    // Fetch latest ride details from GET /api/rides/<id>/ on notification.
+    await fetchRideDetails(force: true, onStatusUpdate: _onStatusUpdate);
+
+    if (isCompleted) {
       BookingSession.instance.tripCompleted = true;
       stopPolling();
       _onTripCompleted?.call();
       return;
     }
 
-    if (FcmService.isTripStartedNotification(message)) {
+    if (isStarted) {
       BookingSession.instance.tripStarted = true;
       stopPolling();
       _onTripStarted?.call();
-      return;
-    }
-
-    if (FcmService.isDriverArrivedNotification(message)) {
-      _markDriverArrived();
-      fetchRideDetails();
     }
   }
 
-  void _markDriverArrived() {
+  void _markDriverArrived({String? label}) {
     _isDriverArrived = true;
-    etaText = 'Driver arrived';
+    final resolvedLabel =
+        (label != null && label.isNotEmpty) ? label : 'Driver arrived';
+    etaText = resolvedLabel;
     BookingSession.instance
       ..driverArrived = true
-      ..driverEtaText = 'Driver arrived';
+      ..driverEtaText = resolvedLabel;
     notifyListeners();
   }
 
@@ -94,6 +108,7 @@ class DriverArrivingViewModel extends ViewModel {
     VoidCallback? onTripCompleted,
     ValueChanged<String>? onError,
   }) {
+    _onStatusUpdate = onStatusUpdate;
     _onTripStarted = onTripStarted;
     _onTripCompleted = onTripCompleted;
     if (BookingSession.instance.tripCompleted) {
@@ -119,10 +134,11 @@ class DriverArrivingViewModel extends ViewModel {
   }
 
   Future<void> fetchRideDetails({
+    bool force = false,
     ValueChanged<String>? onError,
     ValueChanged<BookedRideModel>? onStatusUpdate,
   }) async {
-    if (_isPollingRequest) return;
+    if (!force && _isPollingRequest) return;
     final rideId = BookingSession.instance.activeRideId;
     if (rideId == null || rideId <= 0) return;
 
@@ -138,7 +154,9 @@ class DriverArrivingViewModel extends ViewModel {
             BookingSession.instance.driverArrived = true;
           }
           if (_isDriverArrived) {
-            etaText = 'Driver arrived';
+            etaText = ride.statusLabel.isNotEmpty
+                ? ride.statusLabel
+                : 'Driver arrived';
           } else if (ride.etaText.isNotEmpty) {
             etaText = ride.etaText;
           }
@@ -161,6 +179,9 @@ class DriverArrivingViewModel extends ViewModel {
             ..driverName = ride.driverName
             ..driverVehicle = ride.vehicleInfo
             ..driverRating = ride.ratingAndTrips
+            ..driverPhone = ride.driverPhone.isNotEmpty
+                ? ride.driverPhone
+                : BookingSession.instance.driverPhone
             ..paymentMethodLabel = ride.paymentMethod
             ..estimatedFare = ride.fare;
           notifyListeners();

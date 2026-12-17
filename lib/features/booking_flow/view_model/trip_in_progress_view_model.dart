@@ -38,20 +38,30 @@ class TripInProgressViewModel extends ViewModel {
 
   Timer? _pollTimer;
   StreamSubscription<RemoteMessage>? _fcmSub;
+  ValueChanged<BookedRideModel>? _onStatusUpdate;
   VoidCallback? _onTripCompleted;
   bool _isPollingRequest = false;
 
-  void _onFcmMessage(RemoteMessage message) {
-    if (!FcmService.isTripCompletedNotification(message)) return;
+  Future<void> _onFcmMessage(RemoteMessage message) async {
     final msgRideId = FcmService.extractRideId(message);
     final activeRideId = BookingSession.instance.activeRideId;
-    if (msgRideId != null && activeRideId != null && msgRideId != activeRideId) {
+    if ((activeRideId == null || activeRideId <= 0) &&
+        msgRideId != null &&
+        msgRideId > 0) {
+      BookingSession.instance.activeRideId = msgRideId;
+    } else if (msgRideId != null &&
+        activeRideId != null &&
+        msgRideId != activeRideId) {
       return;
     }
 
-    BookingSession.instance.tripCompleted = true;
-    stopPolling();
-    _onTripCompleted?.call();
+    await fetchRideDetails(force: true, onStatusUpdate: _onStatusUpdate);
+
+    if (FcmService.isTripCompletedNotification(message)) {
+      BookingSession.instance.tripCompleted = true;
+      stopPolling();
+      _onTripCompleted?.call();
+    }
   }
 
   void startPolling({
@@ -59,6 +69,7 @@ class TripInProgressViewModel extends ViewModel {
     VoidCallback? onTripCompleted,
     ValueChanged<String>? onError,
   }) {
+    _onStatusUpdate = onStatusUpdate;
     _onTripCompleted = onTripCompleted;
     if (BookingSession.instance.tripCompleted) {
       stopPolling();
@@ -78,10 +89,11 @@ class TripInProgressViewModel extends ViewModel {
   }
 
   Future<void> fetchRideDetails({
+    bool force = false,
     ValueChanged<String>? onError,
     ValueChanged<BookedRideModel>? onStatusUpdate,
   }) async {
-    if (_isPollingRequest) return;
+    if (!force && _isPollingRequest) return;
     final rideId = BookingSession.instance.activeRideId;
     if (rideId == null || rideId <= 0) return;
 
